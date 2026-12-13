@@ -3,15 +3,15 @@
 /* === BIA DEMO TINH: backend local (localStorage) === */
 /* BIA DEMO - backend cuc bo chay tren trinh duyet (localStorage).
    Chi dung cho ban demo tinh tai docs/bia/ - KHONG noi Google Sheet.
-   Du lieu chi luu tren trinh duyet dang mo (khoa 'bia-demo-v1').
+   Du lieu chi luu tren trinh duyet dang mo (khoa 'bia-demo-v2').
    Dang nhap demo: demo / 1234 */
 (function(){
 'use strict';
-var KEY='bia-demo-v1';
+var KEY='bia-demo-v2';
 var BEER=[
  {ma:'HEI001',nhom:'Heineken - Bia lon',ten:'Bia Heineken 330ml - thùng 24 lon',dvt:'thùng',gia:462000,tonDau:50,tonMin:10,hinh:'',giaVon:420000,bienThe:[]},
  {ma:'HEI002',nhom:'Heineken - Bia chai',ten:'Bia Heineken 330ml - két 20 chai',dvt:'két',gia:395000,tonDau:40,tonMin:10,hinh:'',giaVon:360000,bienThe:[]},
- {ma:'HEI003',nhom:'Heineken - Bia lon',ten:'Bia Heineken Silver 330ml - thùng 24 lon',dvt:'thùng',gia:425000,tonDau:30,tonMin:10,hinh:'',giaVon:385000,bienThe:[]},
+ {ma:'HEI003',nhom:'Heineken - Bia lon',ten:'Bia Heineken Silver 330ml - thùng 24 lon',dvt:'thùng',gia:425000,tonDau:6,tonMin:10,hinh:'',giaVon:385000,bienThe:[]},
  {ma:'TIG001',nhom:'Tiger - Bia lon',ten:'Bia Tiger 330ml - thùng 24 lon',dvt:'thùng',gia:368000,tonDau:60,tonMin:10,hinh:'',giaVon:330000,bienThe:[]},
  {ma:'TIG002',nhom:'Tiger - Bia lon',ten:'Bia Tiger Crystal 330ml - thùng 24 lon',dvt:'thùng',gia:375000,tonDau:40,tonMin:10,hinh:'',giaVon:335000,bienThe:[]},
  {ma:'TIG003',nhom:'Tiger - Bia chai',ten:'Bia Tiger 330ml - két 24 chai',dvt:'két',gia:345000,tonDau:40,tonMin:10,hinh:'',giaVon:310000,bienThe:[]},
@@ -19,11 +19,11 @@ var BEER=[
  {ma:'SGN002',nhom:'Saigon - Bia lon',ten:'Bia Saigon Lager 330ml - thùng 24 lon',dvt:'thùng',gia:298000,tonDau:80,tonMin:10,hinh:'',giaVon:265000,bienThe:[]},
  {ma:'SGN003',nhom:'Saigon - Bia chai',ten:'Bia Saigon Special 330ml - két 24 chai',dvt:'két',gia:318000,tonDau:50,tonMin:10,hinh:'',giaVon:285000,bienThe:[]},
  {ma:'BUD001',nhom:'Budweiser - Bia lon',ten:'Bia Budweiser 330ml - thùng 24 lon',dvt:'thùng',gia:398000,tonDau:30,tonMin:5,hinh:'',giaVon:360000,bienThe:[]},
- {ma:'COR001',nhom:'Corona - Bia chai',ten:'Bia Corona Extra 330ml - thùng 24 chai',dvt:'thùng',gia:585000,tonDau:20,tonMin:5,hinh:'',giaVon:520000,bienThe:[]},
+ {ma:'COR001',nhom:'Corona - Bia chai',ten:'Bia Corona Extra 330ml - thùng 24 chai',dvt:'thùng',gia:585000,tonDau:3,tonMin:5,hinh:'',giaVon:520000,bienThe:[]},
  {ma:'SAP001',nhom:'Sapporo - Bia lon',ten:'Bia Sapporo Premium 330ml - thùng 24 lon',dvt:'thùng',gia:415000,tonDau:25,tonMin:5,hinh:'',giaVon:375000,bienThe:[]},
  {ma:'LAR001',nhom:'Larue - Bia lon',ten:'Bia Larue 330ml - thùng 24 lon',dvt:'thùng',gia:265000,tonDau:60,tonMin:10,hinh:'',giaVon:235000,bienThe:[]},
  {ma:'B33001',nhom:'333 - Bia lon',ten:'Bia 333 330ml - thùng 24 lon',dvt:'thùng',gia:278000,tonDau:60,tonMin:10,hinh:'',giaVon:245000,bienThe:[]},
- {ma:'PKB001',nhom:'Phụ kiện - Đồ uống kèm',ten:'Đá viên sạch 5kg',dvt:'túi',gia:15000,tonDau:100,tonMin:20,hinh:'',giaVon:8000,bienThe:[]},
+ {ma:'PKB001',nhom:'Phụ kiện - Đồ uống kèm',ten:'Đá viên sạch 5kg',dvt:'túi',gia:15000,tonDau:12,tonMin:20,hinh:'',giaVon:8000,bienThe:[]},
  {ma:'PKB002',nhom:'Phụ kiện - Đồ uống kèm',ten:'Ly bia thủy tinh 330ml',dvt:'cái',gia:25000,tonDau:50,tonMin:10,hinh:'',giaVon:15000,bienThe:[]}
 ];
 var BRANDS=['Heineken','Tiger','Saigon','Budweiser','Corona','Sapporo','Larue','333','Phụ kiện'];
@@ -113,7 +113,7 @@ var FNS={
    var sum=function(l,f){ return l.reduce(function(a,b){ return a+money(b[f]); },0); };
    var doanhHomNay=sum(invToday,'tongTien'), doanhThang=sum(invMonth,'tongTien');
    var daThuHomNay=0; DB.orders.forEach(function(o){ (o.payments||[]).forEach(function(p){ if(p.ngay===today) daThuHomNay+=money(p.soTien); }); });
-   var prods=getProducts();
+   var prods=FNS.getStock(tk);
    var canhBaoTon=prods.filter(function(p){ return p.canNhap; });
    var topMap={}; invMonth.forEach(function(o){ o.items.forEach(function(it){ if(!topMap[it.maSP]) topMap[it.maSP]={ma:it.maSP,ten:it.tenSP,dvt:it.dvt,sl:0,doanh:0}; topMap[it.maSP].sl+=money(it.sl); topMap[it.maSP].doanh+=money(it.sl)*money(it.gia)*(1-pct(it.ck)); }); });
    var banChay=Object.keys(topMap).map(function(k){ return topMap[k]; }).sort(function(a,b){ return b.sl-a.sl||b.doanh-a.doanh; }).slice(0,5);
