@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClipAI Studio — App make clip video AI</title>
+<style>
+:root{--bg:#0b0e17;--panel:#141926;--panel2:#1b2236;--line:#2a3350;--txt:#eef1ff;--mut:#9aa6c7;--acc:#6c5cff;--acc2:#00d4a6;--warn:#ffb020;--bad:#ff5470}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt)}
+header{display:flex;align-items:center;gap:14px;padding:14px 20px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,#141926,#1a1440);flex-wrap:wrap}
+.logo{font-size:22px;font-weight:800}.logo span{color:var(--acc2)}
+.tag{color:var(--mut);font-size:13px}
+main{display:grid;grid-template-columns:340px 1fr 380px;gap:16px;padding:16px;max-width:1600px;margin:auto}
+@media(max-width:1100px){main{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:16px}
+.card h2{font-size:15px;margin:0 0 12px;display:flex;gap:8px;align-items:center}
+.step{background:var(--acc);color:#fff;width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;flex:none}
+label{display:block;font-size:12px;color:var(--mut);margin:10px 0 4px}
+input,select,textarea{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:9px 11px;font-size:14px}
+textarea{resize:vertical;min-height:56px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{background:var(--acc);color:#fff;border:0;border-radius:10px;padding:11px 14px;font-size:14px;font-weight:700;cursor:pointer;width:100%;margin-top:10px}
+button:hover{filter:brightness(1.15)}button:disabled{opacity:.45;cursor:not-allowed}
+button.ghost{background:var(--panel2);border:1px solid var(--line);color:var(--txt)}
+button.green{background:var(--acc2);color:#04241b}
+button.small{width:auto;padding:5px 9px;font-size:12px;margin:0}
+.drop{border:2px dashed var(--line);border-radius:14px;padding:22px;text-align:center;color:var(--mut);cursor:pointer}
+.drop.over{border-color:var(--acc2);color:var(--txt)}
+.clip{display:flex;gap:10px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px;margin-top:8px;align-items:center}
+.clip video,.clip img,.thumb{width:46px;height:64px;object-fit:cover;border-radius:8px;background:#000;flex:none}
+.thumb{display:flex;align-items:center;justify-content:center;font-size:20px}
+.clip .meta{flex:1;min-width:0}.clip .name{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.clip .sub{font-size:11px;color:var(--mut)}
+.clip .trim{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.clip .trim input{padding:4px 6px;font-size:12px}
+.iconbtns{display:flex;flex-direction:column;gap:4px}
+.previewwrap{display:flex;flex-direction:column;align-items:center;gap:12px}
+canvas#stage{background:#000;border-radius:18px;box-shadow:0 18px 50px rgba(0,0,0,.55);max-width:100%;height:auto}
+.controls{display:flex;gap:10px;width:100%;max-width:460px}
+.controls button{margin:0}
+.scene{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:8px}
+.scene .hd{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);margin-bottom:6px}
+.scene textarea{min-height:44px}
+.scene .dur{width:80px;padding:4px 6px;font-size:12px}
+#status{font-size:13px;color:var(--acc2);min-height:20px;white-space:pre-wrap}
+#status.err{color:var(--bad)}#status.warn{color:var(--warn)}
+.hint{font-size:12px;color:var(--mut);line-height:1.55}
+progress{width:100%;height:10px;accent-color:var(--acc2)}
+a.dl{display:block;text-align:center;background:var(--acc2);color:#04241b;font-weight:800;border-radius:10px;padding:12px;margin-top:10px;text-decoration:none}
+video#outvid{width:100%;border-radius:12px;margin-top:10px;background:#000}
+details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:8px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Clip<span>AI</span> Studio</div>
+  <div class="tag">Nạp clip quay sẵn → AI viết kịch bản → tự dựng timeline, phụ đề, giọng đọc → xuất video TikTok</div>
+</header>
+<main>
+<section>
+  <div class="card">
+    <h2><span class="step">1</span> Nạp clip của sếp</h2>
+    <div class="drop" id="drop">Kéo thả clip / ảnh vào đây<br>hoặc bấm để chọn nhiều file</div>
+    <input type="file" id="files" accept="video/*,image/*" multiple hidden>
+    <div id="cliplist"></div>
+    <button class="ghost" id="sampleBtn">Tạo dự án mẫu bất động sản (test ngay)</button>
+    <p class="hint">Clip nằm trên máy sếp, app không tải lên máy chủ nào. Chỉ khi sếp bấm AI nghe / AI viết bằng API key của sếp thì file/nội dung mới gửi tới nhà cung cấp đó.</p>
+  </div>
+
+  <div class="card">
+    <h2><span class="step">2</span> Chọn kiểu video</h2>
+    <div class="row">
+      <div><label>Mục tiêu</label><select id="goal"><option value="viral">Viral / nhiều view</option><option value="sales" selected>Bán hàng / chốt đơn</option><option value="trust">Uy tín / chuyên gia</option></select></div>
+      <div><label>Ngành hàng</label><select id="industry"><option value="bds">Bất động sản</option><option value="fashion">Thời trang</option><option value="beauty">Mỹ phẩm / làm đẹp</option><option value="food">Ăn uống</option><option value="edu">Giáo dục</option><option value="other">Khác</option></select></div>
+    </div>
+    <div class="row">
+      <div><label>Giọng đọc</label><select id="voiceMode"><option value="ai" selected>Giọng AI đọc kịch bản</option><option value="orig">Giữ tiếng gốc trong clip</option><option value="auto">AI tự chọn</option></select></div>
+      <div><label>Hậu kỳ</label><select id="style"><option value="soft">Vừa phải, sang</option><option value="boom" selected>Bùng nổ, chữ to</option><option value="min">Tối giản</option></select></div>
+    </div>
+    <div class="row">
+      <div><label>Tỉ lệ khung</label><select id="ratio"><option value="9:16" selected>Dọc 9:16 TikTok</option><option value="1:1">Vuông 1:1</option><option value="16:9">Ngang 16:9</option></select></div>
+      <div><label>Độ dài mục tiêu (giây)</label><input id="targetDur" type="number" value="35" min="10" max="180"></div>
+    </div>
+    <label>Tên sản phẩm / dự án</label><input id="product" placeholder="VD: Căn hộ 2PN gần metro">
+    <label>Điểm bán chính (giá, ưu đãi, khác biệt)</label><textarea id="selling" placeholder="VD: Giá từ 1,89 tỷ, sổ hồng riêng, 5 phút tới ga metro, tặng nội thất"></textarea>
+    <div class="row">
+      <div><label>Kêu gọi hành động (CTA)</label><input id="cta" placeholder="Inbox xem nhà ngay"></div>
+      <div><label>Số điện thoại / Zalo</label><input id="phone" placeholder="09xx xxx xxx"></div>
+    </div>
+    <label>Nhạc nền (file mp3 của sếp, không bắt buộc)</label>
+    <input type="file" id="music" accept="audio/*">
+  </div>
+
+  <div class="card">
+    <h2><span class="step">3</span> Bộ não AI</h2>
+    <label>Chế độ viết kịch bản</label>
+    <select id="aiMode">
+      <option value="offline" selected>Miễn phí trong app (mẫu thông minh theo ngành)</option>
+      <option value="api">AI thật qua API key của sếp (Claude / OpenAI / Gemini)</option>
+    </select>
+    <div id="apiBox" hidden>
+      <div class="row">
+        <div><label>Nhà cung cấp</label><select id="provider"><option value="openai">OpenAI</option><option value="claude">Claude (Anthropic)</option><option value="gemini">Gemini (Google)</option></select></div>
+        <div><label>Model</label><input id="model" value="gpt-4o-mini"></div>
+      </div>
+      <label>API key (chỉ lưu trên trình duyệt này, không gửi qua chat)</label>
+      <input id="apiKey" type="password" placeholder="Dán API key của sếp vào đây" autocomplete="off">
+      <p class="hint">Chi phí tính vào tài khoản API của sếp theo lượt dùng. AI nghe tiếng trong clip và giọng đọc xuất file dùng OpenAI (Whisper + TTS) nên cần key OpenAI cho 2 nút đó.</p>
+    </div>
+    <button id="genBtn">AI viết kịch bản + chia cảnh</button>
+    <button class="ghost" id="listenBtn">AI nghe tiếng trong các clip (OpenAI Whisper)</button>
+    <button class="ghost" id="ttsBtn">Tạo giọng đọc AI để xuất kèm video (OpenAI TTS)</button>
+    <div id="status"></div>
+  </div>
+</section>
+
+<section>
+  <div class="card previewwrap">
+    <canvas id="stage" width="540" height="960"></canvas>
+    <div class="controls">
+      <button id="playBtn" class="green">▶ Xem thử</button>
+      <button id="stopBtn" class="ghost">■ Dừng</button>
+    </div>
+    <progress id="prog" value="0" max="100" hidden></progress>
+    <button id="exportBtn">Xuất video (render ngay trên máy)</button>
+    <p class="hint">Xuất video chạy theo thời gian thật: video 35 giây mất khoảng 35 giây render. Giọng đọc nghe thử bằng giọng trình duyệt; muốn giọng AI nằm trong file xuất thì bấm nút tạo giọng đọc OpenAI ở bước 3 trước, hoặc chọn giữ tiếng gốc.</p>
+    <div id="outbox" style="width:100%"></div>
+  </div>
+</section>
+
+<section>
+  <div class="card">
+    <h2><span class="step">4</span> Kịch bản &amp; timeline (sửa tay được)</h2>
+    <label>Hook mở đầu (3 giây đầu)</label><input id="hook" placeholder="AI sẽ viết hook tại đây">
+    <div id="scenelist"><p class="hint">Chưa có cảnh nào. Nạp clip rồi bấm “AI viết kịch bản + chia cảnh”, hoặc tạo dự án mẫu để test ngay.</p></div>
+    <button class="ghost" id="addSceneBtn">+ Thêm cảnh</button>
+  </div>
+  <div class="card">
+    <h2>Tiêu đề &amp; hashtag đăng bài</h2>
+    <label>Tiêu đề</label><textarea id="titleOut"></textarea>
+    <label>Caption + hashtag</label><textarea id="captionOut" style="min-height:90px"></textarea>
+    <button class="ghost" id="copyBtn">Copy caption</button>
+    <details><summary>Lưu / mở lại dự án</summary>
+      <button class="ghost" id="saveBtn">Tải file dự án (.json)</button>
+      <label>Mở file dự án</label><input type="file" id="loadProj" accept=".json">
+      <p class="hint">File dự án lưu kịch bản, cảnh và cài đặt. File clip gốc sếp nạp lại giúp em vì trình duyệt không giữ file video.</p>
+    </details>
+  </div>
+</section>
+</main>
+<video id="hiddenVid" playsinline crossorigin="anonymous" style="display:none"></video>
+<audio id="musicEl" loop crossorigin="anonymous"></audio>
+<audio id="ttsEl" crossorigin="anonymous"></audio>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const state={clips:[],scenes:[],playing:false,exporting:false,ttsUrl:null,ttsDur:0,musicUrl:null,raf:0,startAt:0,sceneIdx:-1};
+let uid=1;
+function status(msg,cls){const s=$("status");s.textContent=msg;s.className=cls||"";}
+function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+
+/* ---------- clips ---------- */
+$("drop").onclick=()=>$("files").click();
+$("files").onchange=e=>{addFiles([...e.target.files]);e.target.value="";};
+["dragover","dragleave","drop"].forEach(ev=>$("drop").addEventListener(ev,e=>{e.preventDefault();$("drop").classList.toggle("over",ev==="dragover");if(ev==="drop")addFiles([...e.dataTransfer.files]);}));
+async function addFiles(files){
+  for(const f of files){
+    const url=URL.createObjectURL(f);
+    const isVid=f.type.startsWith("video");
+    const clip={id:uid++,name:f.name,file:f,url,type:isVid?"video":"image",dur:isVid?0:4,trimStart:0,trimEnd:0,transcript:"",hue:Math.floor(Math.random()*360),label:""};
+    if(isVid){clip.dur=await videoDur(url);clip.trimEnd=Math.min(clip.dur,8);}
+    else clip.trimEnd=4;
+    state.clips.push(clip);
+  }
+  renderClips();status("Đã nạp "+state.clips.length+" clip. Giờ bấm AI viết kịch bản ở bước 3.");
+  drawIdle();
+}
+function videoDur(url){return new Promise(res=>{const v=document.createElement("video");v.preload="metadata";v.onloadedmetadata=()=>res(v.duration||0);v.onerror=()=>res(0);v.src=url;});}
+function renderClips(){
+  $("cliplist").innerHTML=state.clips.map((c,i)=>`
+   <div class="clip">
+     ${c.type==="video"?`<video src="${c.url}" muted preload="metadata"></video>`:c.type==="image"?`<img src="${c.url}">`:`<div class="thumb" style="background:hsl(${c.hue},70%,32%)">🎬</div>`}
+     <div class="meta"><div class="name">${i+1}. ${esc(c.name)}</div>
+     <div class="sub">${c.dur?c.dur.toFixed(1)+"s":""} ${c.transcript?"· AI đã nghe: "+esc(c.transcript.slice(0,60))+"…":""}</div>
+     <div class="trim"><input type="number" step="0.1" min="0" value="${c.trimStart}" title="Cắt từ giây" onchange="setTrim(${c.id},'trimStart',this.value)">
+     <input type="number" step="0.1" min="0" value="${c.trimEnd}" title="Cắt đến giây" onchange="setTrim(${c.id},'trimEnd',this.value)"></div></div>
+     <div class="iconbtns">
+       <button class="small ghost" onclick="moveClip(${c.id},-1)">↑</button>
+       <button class="small ghost" onclick="moveClip(${c.id},1)">↓</button>
+       <button class="small ghost" onclick="delClip(${c.id})">✕</button>
+     </div>
+   </div>`).join("");
+}
+window.setTrim=(id,k,v)=>{const c=state.clips.find(x=>x.id===id);if(c)c[k]=Math.max(0,parseFloat(v)||0);};
+window.moveClip=(id,d)=>{const i=state.clips.findIndex(x=>x.id===id),j=i+d;if(j<0||j>=state.clips.length)return;[state.clips[i],state.clips[j]]=[state.clips[j],state.clips[i]];renderClips();};
+window.delClip=id=>{state.clips=state.clips.filter(x=>x.id!==id);renderClips();drawIdle();};
+$("music").onchange=e=>{const f=e.target.files[0];if(f){state.musicUrl=URL.createObjectURL(f);$("musicEl").src=state.musicUrl;status("Đã gắn nhạc nền: "+f.name);}};
+
+/* ---------- sample ---------- */
+$("sampleBtn").onclick=()=>{
+  state.clips=[
+    {id:uid++,name:"Toàn cảnh dự án",type:"scene",url:"",dur:6,trimStart:0,trimEnd:6,transcript:"",hue:222,label:"TOÀN CẢNH DỰ ÁN"},
+    {id:uid++,name:"Phòng khách",type:"scene",url:"",dur:6,trimStart:0,trimEnd:6,transcript:"",hue:160,label:"PHÒNG KHÁCH RỘNG"},
+    {id:uid++,name:"Bếp + ban công",type:"scene",url:"",dur:6,trimStart:0,trimEnd:6,transcript:"",hue:28,label:"BẾP + BAN CÔNG"},
+    {id:uid++,name:"Vị trí metro",type:"scene",url:"",dur:6,trimStart:0,trimEnd:6,transcript:"",hue:280,label:"5 PHÚT TỚI METRO"},
+  ];
+  $("product").value="Căn hộ 2 phòng ngủ gần metro";
+  $("selling").value="Giá từ 1,89 tỷ, sổ hồng riêng, 5 phút tới ga metro, tặng full nội thất, hỗ trợ vay 70%";
+  $("cta").value="Inbox xem nhà thực tế ngay";
+  renderClips();generateOffline();drawIdle();
+  status("Dự án mẫu đã sẵn sàng. Bấm Xem thử hoặc Xuất video luôn.");
+};
+
+/* ---------- script engines ---------- */
+const IND={
+ bds:{tags:"#batdongsan #canhodep #muanhadep #reviewnha #xuhuong",lines:(p,s)=>[
+   `Đây là ${p} mà nhiều người đang hỏi nhất tuần này.`,
+   `Điểm ăn tiền nhất: ${s}.`,
+   "Không gian thực tế còn đẹp hơn trong hình, ánh sáng tự nhiên cả ngày.",
+   "Vị trí đi đâu cũng tiện, ở thì sướng mà đầu tư cũng dễ ra hàng.",
+   "Số lượng căn đẹp còn rất ít, chậm tay là người khác chốt mất."]},
+ fashion:{tags:"#thoitrang #ootd #phoidodep #reviewthoitrang #xuhuong",lines:(p,s)=>[
+   `Mẫu ${p} này mặc lên là khác hẳn luôn.`,
+   `Vì sao hot: ${s}.`,
+   "Chất vải nhìn gần mới thấy xịn, form đứng dáng, không kén người mặc.",
+   "Phối đi làm hay đi chơi đều hợp, chụp hình lên là nổi bật.",
+   "Đang có giá tốt, hết size là phải chờ đợt sau."]},
+ beauty:{tags:"#lamdep #skincare #reviewmypham #chamsocda #xuhuong",lines:(p,s)=>[
+   `Dùng ${p} một tuần, da thay đổi rõ luôn.`,
+   `Lý do mình chọn: ${s}.`,
+   "Kết cấu nhẹ, thấm nhanh, không bết dính, da nhạy cảm cũng dùng được.",
+   "Sáng dậy sờ da mịn hơn hẳn, trang điểm cũng ăn nền hơn.",
+   "Đang có ưu đãi, ai da đang biểu tình thì thử ngay đợt này."]},
+ food:{tags:"#anngon #reviewdoan #amthuc #foodreview #xuhuong",lines:(p,s)=>[
+   `${p} ngon tới mức ăn một lần là nhớ mãi.`,
+   `Điểm đặc biệt: ${s}.`,
+   "Nguyên liệu tươi, nêm nếm vừa miệng, phần ăn đầy đặn.",
+   "Không gian sạch sẽ, phục vụ nhanh, giá lại rất hợp lý.",
+   "Cuối tuần đông lắm, đặt trước để khỏi phải chờ."]},
+ edu:{tags:"#hoctap #kienthuc #meohay #giaoduc #xuhuong",lines:(p,s)=>[
+   `Học ${p} theo cách này nhanh hơn hẳn cách cũ.`,
+   `Bí quyết nằm ở: ${s}.`,
+   "Chia nhỏ từng bước, luyện mỗi ngày một ít là thấy tiến bộ rõ.",
+   "Nhiều học viên đã áp dụng và kết quả thay đổi sau vài tuần.",
+   "Lưu video lại và bắt đầu ngay hôm nay."]},
+ other:{tags:"#review #sanphamhot #meohay #xuhuong",lines:(p,s)=>[
+   `${p} này đang được rất nhiều người tìm mua.`,
+   `Lý do đơn giản: ${s}.`,
+   "Dùng thực tế mới thấy tiện, chất lượng vượt mong đợi.",
+   "Giá đang tốt hơn hẳn so với những gì nhận được.",
+   "Số lượng có hạn, tranh thủ chốt trước khi hết ưu đãi."]}
+};
+function hookFor(goal,style,p){
+  if(style==="boom")return goal==="viral"?`ĐỪNG LƯỚT! ${p} này có gì mà hot vậy?`:`CHỐT NGAY! ${p} giá đang quá tốt`;
+  if(style==="min")return p;
+  return goal==="trust"?`Review thật: ${p}`:`${p} — xem hết video rồi quyết định`;
+}
+function applyScript(hook,lines,title,caption){
+  $("hook").value=hook;
+  const clips=state.clips.length?state.clips:[{id:0}];
+  state.scenes=lines.map((t,i)=>({id:uid++,clipId:clips[Math.min(i,clips.length-1)].id,text:t,
+    dur:Math.max(2.5,Math.min(8,t.split(/\s+/).length/2.6))}));
+  const total=state.scenes.reduce((a,s)=>a+s.dur,0),target=parseFloat($("targetDur").value)||35;
+  if(total>0)state.scenes.forEach(s=>s.dur=+(s.dur*target/total).toFixed(1));
+  $("titleOut").value=title;$("captionOut").value=caption;
+  renderScenes();drawIdle();
+}
+function generateOffline(){
+  const p=$("product").value.trim()||"sản phẩm này";
+  const s=$("selling").value.trim()||"chất lượng tốt, giá hợp lý";
+  const ind=IND[$("industry").value]||IND.other;
+  let lines=ind.lines(p,s);
+  const heard=state.clips.filter(c=>c.transcript).map(c=>c.transcript.trim());
+  if(heard.length)lines=heard.concat(lines).slice(0,6);
+  const cta=$("cta").value.trim(),phone=$("phone").value.trim();
+  if(cta)lines.push(cta+(phone?`. Liên hệ ${phone}.`:"."));
+  const hook=hookFor($("goal").value,$("style").value,p);
+  applyScript(hook,lines,
+    `${p} | ${s.split(/;\s*/)[0].slice(0,70)}`,
+    `${hook}\n${s}\n${cta}${phone?" — "+phone:""}\n${ind.tags}`);
+}
+$("genBtn").onclick=async()=>{
+  if($("aiMode").value==="offline"){generateOffline();status("Đã viết kịch bản + chia "+state.scenes.length+" cảnh. Sửa chữ trực tiếp ở cột phải.");return;}
+  try{status("AI đang viết kịch bản…");await generateAI();status("AI đã viết xong kịch bản + chia cảnh.");}
+  catch(e){status("AI lỗi: "+e.message+" — em chuyển sang mẫu miễn phí trong app.","warn");generateOffline();}
+};
+$("aiMode").onchange=e=>{$("apiBox").hidden=e.target.value!=="api";};
+$("provider").onchange=e=>{$("model").value={openai:"gpt-4o-mini",claude:"claude-3-5-haiku-latest",gemini:"gemini-2.0-flash"}[e.target.value];};
+function aiPrompt(){
+  return `Bạn là chuyên gia dựng video TikTok bán hàng Việt Nam. Viết kịch bản cho video dọc.
+Mục tiêu: ${$("goal").value}. Ngành: ${$("industry").value}. Hậu kỳ: ${$("style").value}.
+Sản phẩm: ${$("product").value}. Điểm bán: ${$("selling").value}. CTA: ${$("cta").value}. SĐT: ${$("phone").value}.
+Số clip có sẵn: ${state.clips.length}. Nội dung AI nghe được trong clip: ${state.clips.map(c=>c.transcript).filter(Boolean).join(" | ")||"(chưa có)"}.
+Độ dài mục tiêu ${$("targetDur").value} giây. Trả về DUY NHẤT JSON: {"hook":"...","lines":["câu cảnh 1","câu cảnh 2"],"title":"...","caption":"... kèm hashtag"}. Mỗi câu ngắn, nói tự nhiên như người thật, hook 3 giây đầu thật cuốn.`;
+}
+async function generateAI(){
+  const key=$("apiKey").value.trim(),model=$("model").value.trim(),prov=$("provider").value;
+  if(!key)throw new Error("chưa nhập API key");
+  localStorage.setItem("clipai_provider",prov);
+  let text="";
+  if(prov==="openai"){
+    const r=await fetch("https://api.openai.com/v1/chat/completions",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+key},
+      body:JSON.stringify({model,messages:[{role:"user",content:aiPrompt()}],response_format:{type:"json_object"}})});
+    const j=await r.json();if(!r.ok)throw new Error(j.error?.message||r.status);text=j.choices[0].message.content;
+  }else if(prov==="claude"){
+    const r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"Content-Type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
+      body:JSON.stringify({model,max_tokens:1500,messages:[{role:"user",content:aiPrompt()}]})});
+    const j=await r.json();if(!r.ok)throw new Error(j.error?.message||r.status);text=j.content.map(c=>c.text||"").join("");
+  }else{
+    const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,
+      {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts:[{text:aiPrompt()}]}],generationConfig:{responseMimeType:"application/json"}})});
+    const j=await r.json();if(!r.ok)throw new Error(j.error?.message||r.status);text=j.candidates[0].content.parts.map(p=>p.text||"").join("");
+  }
+  const data=JSON.parse(text.slice(text.indexOf("{"),text.lastIndexOf("}")+1));
+  applyScript(data.hook||"",data.lines||[],data.title||"",data.caption||"");
+}
+$("listenBtn").onclick=async()=>{
+  const key=$("apiKey").value.trim();
+  if($("provider").value!=="openai"||!key){status("AI nghe cần API key OpenAI: chọn nhà cung cấp OpenAI ở bước 3 rồi dán key của sếp.","warn");$("aiMode").value="api";$("apiBox").hidden=false;return;}
+  const vids=state.clips.filter(c=>c.type==="video"&&c.file);
+  if(!vids.length){status("Chưa có clip video thật để nghe. Nạp clip quay sẵn trước sếp nhé.","warn");return;}
+  for(const c of vids){
+    if(c.file.size>25*1024*1024){status("Clip "+c.name+" hơn 25MB, Whisper không nhận. Cắt ngắn lại giúp em.","warn");continue;}
+    status("AI đang nghe clip: "+c.name+"…");
+    const fd=new FormData();fd.append("file",c.file);fd.append("model","whisper-1");fd.append("language","vi");
+    const r=await fetch("https://api.openai.com/v1/audio/transcriptions",{method:"POST",headers:{Authorization:"Bearer "+key},body:fd});
+    const j=await r.json();if(!r.ok){status("Whisper lỗi: "+(j.error?.message||r.status),"err");return;}
+    c.transcript=j.text||"";renderClips();
+  }
+  status("AI nghe xong. Bấm AI viết kịch bản để AI dùng nội dung thật trong clip.");
+};
+$("ttsBtn").onclick=async()=>{
+  const key=$("apiKey").value.trim();
+  if($("provider").value!=="openai"||!key){status("Giọng đọc xuất file cần API key OpenAI ở bước 3.","warn");$("aiMode").value="api";$("apiBox").hidden=false;return;}
+  if(!state.scenes.length){status("Chưa có kịch bản. Bấm AI viết kịch bản trước.","warn");return;}
+  status("Đang tạo giọng đọc AI…");
+  const text=state.scenes.map(s=>s.text).join(" ");
+  const r=await fetch("https://api.openai.com/v1/audio/speech",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+key},
+    body:JSON.stringify({model:"gpt-4o-mini-tts",voice:"nova",input:text,instructions:"Đọc tiếng Việt tự nhiên, năng lượng bán hàng, rõ chữ."})});
+  if(!r.ok){const j=await r.json().catch(()=>({}));status("TTS lỗi: "+(j.error?.message||r.status),"err");return;}
+  const blob=await r.blob();state.ttsUrl=URL.createObjectURL(blob);$("ttsEl").src=state.ttsUrl;
+  state.ttsDur=await new Promise(res=>{const a=new Audio(state.ttsUrl);a.onloadedmetadata=()=>res(a.duration||0);a.onerror=()=>res(0);});
+  if(state.ttsDur>0){const total=state.scenes.reduce((a,s)=>a+s.dur,0);state.scenes.forEach(s=>s.dur=+(s.dur*state.ttsDur/total).toFixed(1));renderScenes();}
+  status("Giọng đọc AI đã sẵn sàng ("+state.ttsDur.toFixed(1)+"s), sẽ nằm trong file khi xuất video.");
+};
+/* ---------- scenes / timeline ---------- */
+function renderScenes(){
+  $("scenelist").innerHTML=state.scenes.map((s,i)=>{
+    const c=state.clips.find(x=>x.id===s.clipId);
+    return `<div class="scene"><div class="hd"><span>Cảnh ${i+1} · ${esc(c?c.name:"(chưa gắn clip)")}</span>
+    <span><input class="dur" type="number" step="0.5" min="1" value="${s.dur}" onchange="setSceneDur(${s.id},this.value)"> giây
+    <button class="small ghost" onclick="delScene(${s.id})">✕</button></span></div>
+    <textarea onchange="setSceneText(${s.id},this.value)">${esc(s.text)}</textarea>
+    <label>Gắn clip</label><select onchange="setSceneClip(${s.id},this.value)">
+      ${state.clips.map(x=>`<option value="${x.id}" ${x.id===s.clipId?"selected":""}>${esc(x.name)}</option>`).join("")}
+    </select></div>`;}).join("")||'<p class="hint">Chưa có cảnh nào.</p>';
+}
+window.setSceneText=(id,v)=>{const s=state.scenes.find(x=>x.id===id);if(s)s.text=v;};
+window.setSceneDur=(id,v)=>{const s=state.scenes.find(x=>x.id===id);if(s)s.dur=Math.max(1,parseFloat(v)||3);};
+window.setSceneClip=(id,v)=>{const s=state.scenes.find(x=>x.id===id);if(s)s.clipId=+v;};
+window.delScene=id=>{state.scenes=state.scenes.filter(x=>x.id!==id);renderScenes();};
+$("addSceneBtn").onclick=()=>{state.scenes.push({id:uid++,clipId:state.clips[0]?.id||0,text:"Câu thoại mới…",dur:4});renderScenes();};
+$("copyBtn").onclick=async()=>{await navigator.clipboard.writeText($("captionOut").value);status("Đã copy caption + hashtag.");};
+$("saveBtn").onclick=()=>{
+  const data={product:$("product").value,selling:$("selling").value,cta:$("cta").value,phone:$("phone").value,
+    goal:$("goal").value,industry:$("industry").value,voiceMode:$("voiceMode").value,style:$("style").value,ratio:$("ratio").value,
+    hook:$("hook").value,title:$("titleOut").value,caption:$("captionOut").value,
+    scenes:state.scenes.map(s=>({text:s.text,dur:s.dur}))};
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
+  a.download="clipai-du-an.json";a.click();
+};
+$("loadProj").onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;const d=JSON.parse(await f.text());
+  ["product","selling","cta","phone","goal","industry","voiceMode","style","ratio"].forEach(k=>{if(d[k]!=null)$(k).value=d[k];});
+  $("hook").value=d.hook||"";$("titleOut").value=d.title||"";$("captionOut").value=d.caption||"";
+  state.scenes=(d.scenes||[]).map((s,i)=>({id:uid++,clipId:state.clips[Math.min(i,state.clips.length-1)]?.id||0,text:s.text,dur:s.dur||4}));
+  applyRatio();renderScenes();drawIdle();status("Đã mở dự án. Nạp lại clip gốc rồi gắn từng cảnh nếu cần.");
+};
+
+/* ---------- canvas preview & export ---------- */
+const canvas=$("stage"),ctx=canvas.getContext("2d"),vid=$("hiddenVid");
+const imgCache={};
+function applyRatio(){
+  const r=$("ratio").value;
+  if(r==="9:16"){canvas.width=540;canvas.height=960;}
+  else if(r==="1:1"){canvas.width=720;canvas.height=720;}
+  else{canvas.width=960;canvas.height=540;}
+  canvas.style.width=Math.min(420,canvas.width)+"px";
+  drawIdle();
+}
+$("ratio").onchange=applyRatio;
+function totalDur(){return state.scenes.reduce((a,s)=>a+s.dur,0);}
+function wrapText(text,maxW,font){
+  ctx.font=font;const words=text.split(/\s+/),lines=[];let line="";
+  for(const w of words){const t=line?line+" "+w:w;if(ctx.measureText(t).width>maxW&&line){lines.push(line);line=w;}else line=t;}
+  if(line)lines.push(line);return lines;
+}
+function drawCover(src,sw,sh,zoom){
+  const cw=canvas.width,ch=canvas.height,scale=Math.max(cw/sw,ch/sh)*zoom;
+  const w=sw*scale,h=sh*scale;ctx.drawImage(src,(cw-w)/2,(ch-h)/2,w,h);
+}
+function drawSceneBg(clip,prog,t){
+  const cw=canvas.width,ch=canvas.height;
+  if(clip&&clip.type==="video"&&vid.readyState>=2&&vid.videoWidth){
+    drawCover(vid,vid.videoWidth,vid.videoHeight,1+prog*0.06);return;
+  }
+  if(clip&&clip.type==="image"){
+    if(!imgCache[clip.id]){const im=new Image();im.src=clip.url;imgCache[clip.id]=im;}
+    const im=imgCache[clip.id];
+    if(im.complete&&im.naturalWidth){drawCover(im,im.naturalWidth,im.naturalHeight,1.05+prog*0.1);return;}
+  }
+  const hue=clip?clip.hue:230;
+  const g=ctx.createLinearGradient(0,0,cw*Math.sin(t/3000),ch);
+  g.addColorStop(0,`hsl(${hue},72%,26%)`);g.addColorStop(1,`hsl(${(hue+70)%360},78%,14%)`);
+  ctx.fillStyle=g;ctx.fillRect(0,0,cw,ch);
+  ctx.fillStyle="rgba(255,255,255,.08)";
+  for(let i=0;i<5;i++){ctx.beginPath();ctx.arc((i*173+t/28)%(cw+160)-80,(i*211)%ch,54+i*17,0,7);ctx.fill();}
+  if(clip&&clip.label){
+    ctx.fillStyle="rgba(255,255,255,.92)";ctx.textAlign="center";
+    ctx.font=`800 ${cw*0.062}px system-ui`;ctx.fillText(clip.label,cw/2,ch*0.42);
+  }
+}
+function drawFrame(elapsed){
+  const cw=canvas.width,ch=canvas.height,total=totalDur()||1;
+  let acc=0,idx=state.scenes.length-1,scene=state.scenes[idx],prog=1;
+  for(let i=0;i<state.scenes.length;i++){
+    if(elapsed<acc+state.scenes[i].dur){idx=i;scene=state.scenes[i];prog=(elapsed-acc)/scene.dur;break;}
+    acc+=state.scenes[i].dur;
+  }
+  const clip=scene?state.clips.find(c=>c.id===scene.clipId):null;
+  if(state.playing&&idx!==state.sceneIdx){state.sceneIdx=idx;onSceneStart(scene,clip);}
+  ctx.fillStyle="#000";ctx.fillRect(0,0,cw,ch);
+  drawSceneBg(clip,prog,elapsed*1000);
+  const grad=ctx.createLinearGradient(0,ch*0.55,0,ch);
+  grad.addColorStop(0,"rgba(0,0,0,0)");grad.addColorStop(1,"rgba(0,0,0,.72)");
+  ctx.fillStyle=grad;ctx.fillRect(0,ch*0.55,cw,ch*0.45);
+  /* progress segments */
+  const segW=(cw-28)/Math.max(1,state.scenes.length);let done=0;
+  state.scenes.forEach((s,i)=>{
+    ctx.fillStyle="rgba(255,255,255,.35)";roundRect(14+i*segW,14,segW-5,5,3);ctx.fill();
+    const f=i<idx?1:i===idx?prog:0;
+    ctx.fillStyle="#00d4a6";roundRect(14+i*segW,14,(segW-5)*f,5,3);ctx.fill();done+=s.dur;
+  });
+  /* hook */
+  if(idx===0&&$("hook").value){
+    const style=$("style").value,size=style==="boom"?cw*0.07:cw*0.058;
+    const lines=wrapText($("hook").value,cw*0.88,`800 ${size}px system-ui`);
+    ctx.textAlign="center";
+    lines.slice(0,4).forEach((ln,i)=>{
+      const y=ch*0.13+i*size*1.22;
+      ctx.font=`800 ${size}px system-ui`;
+      ctx.lineWidth=size/6;ctx.strokeStyle="rgba(0,0,0,.85)";ctx.strokeText(ln,cw/2,y);
+      ctx.fillStyle=style==="boom"?"#ffe93d":"#fff";ctx.fillText(ln,cw/2,y);
+    });
+  }
+  /* caption word highlight */
+  if(scene){
+    const words=scene.text.split(/\s+/),active=Math.min(words.length-1,Math.floor(prog*words.length));
+    const size=cw*0.052,font=`800 ${size}px system-ui`;ctx.font=font;
+    const lines=[];let line=[];
+    words.forEach((w,i)=>{const t=line.map(x=>x.w).concat(w).join(" ");
+      if(ctx.measureText(t).width>cw*0.88&&line.length){lines.push(line);line=[];}line.push({w,i});});
+    if(line.length)lines.push(line);
+    const shown=lines.slice(-3),baseY=ch*0.86-(shown.length-1)*size*1.3;
+    shown.forEach((ln,li)=>{
+      const widths=ln.map(x=>ctx.measureText(x.w+" ").width);
+      let x=(cw-widths.reduce((a,b)=>a+b,0))/2;ctx.textAlign="left";
+      ln.forEach((x2,wi)=>{
+        ctx.lineWidth=size/6;ctx.strokeStyle="rgba(0,0,0,.9)";
+        ctx.strokeText(x2.w,x,baseY+li*size*1.3);
+        ctx.fillStyle=x2.i===active?"#ffe93d":"#fff";
+        ctx.fillText(x2.w,x,baseY+li*size*1.3);x+=widths[wi];
+      });
+    });
+  }
+  /* CTA end card */
+  if(elapsed>total-2.6&&($("cta").value||$("phone").value)){
+    ctx.fillStyle="rgba(5,8,20,.55)";ctx.fillRect(0,ch*0.34,cw,ch*0.3);
+    ctx.textAlign="center";ctx.fillStyle="#fff";
+    ctx.font=`800 ${cw*0.062}px system-ui`;
+    wrapText($("cta").value,cw*0.86,ctx.font).slice(0,2).forEach((ln,i)=>ctx.fillText(ln,cw/2,ch*0.46+i*cw*0.075));
+    if($("phone").value){ctx.fillStyle="#00d4a6";ctx.font=`800 ${cw*0.07}px system-ui`;ctx.fillText($("phone").value,cw/2,ch*0.60);}
+  }
+  $("prog").value=Math.min(100,elapsed/total*100);
+}
+function roundRect(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function drawIdle(){
+  if(state.playing)return;
+  if(!state.scenes.length){
+    ctx.fillStyle="#10162a";ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle="#9aa6c7";ctx.textAlign="center";ctx.font="600 24px system-ui";
+    ctx.fillText("ClipAI Studio",canvas.width/2,canvas.height/2-16);
+    ctx.font="400 17px system-ui";ctx.fillText("Nạp clip hoặc tạo dự án mẫu để bắt đầu",canvas.width/2,canvas.height/2+20);
+    return;
+  }
+  state.sceneIdx=-1;drawFrame(0.01);
+}
+function speak(text){
+  if(state.exporting||!window.speechSynthesis)return;
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);u.lang="vi-VN";u.rate=1.05;
+  const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.startsWith("vi"));
+  if(v)u.voice=v;speechSynthesis.speak(u);
+}
+function onSceneStart(scene,clip){
+  if(!scene)return;
+  if(clip&&clip.type==="video"){
+    if(vid.dataset.clipId!=String(clip.id)){vid.src=clip.url;vid.dataset.clipId=clip.id;}
+    vid.currentTime=clip.trimStart||0;
+    vid.muted=!($("voiceMode").value==="orig"||$("voiceMode").value==="auto");
+    vid.play().catch(()=>{});
+  }else vid.pause();
+  if(!state.exporting&&$("voiceMode").value!=="orig"&&!state.ttsUrl)speak(scene.text);
+}
+async function startPlayback(exporting){
+  if(!state.scenes.length){status("Chưa có cảnh nào. Tạo dự án mẫu hoặc bấm AI viết kịch bản trước.","warn");return false;}
+  stopPlayback();
+  state.playing=true;state.exporting=!!exporting;state.sceneIdx=-1;
+  $("prog").hidden=false;
+  if(state.musicUrl){$("musicEl").volume=0.22;$("musicEl").currentTime=0;$("musicEl").play().catch(()=>{});}
+  if(state.ttsUrl&&$("voiceMode").value!=="orig"){$("ttsEl").currentTime=0;$("ttsEl").play().catch(()=>{});}
+  state.startAt=performance.now();
+  const total=totalDur();
+  return await new Promise(resolve=>{
+    const tick=now=>{
+      if(!state.playing){resolve(false);return;}
+      const el=(now-state.startAt)/1000;
+      if(el>=total){drawFrame(total-0.01);stopPlayback();resolve(true);return;}
+      drawFrame(el);state.raf=requestAnimationFrame(tick);
+    };
+    state.raf=requestAnimationFrame(tick);
+  });
+}
+function stopPlayback(){
+  state.playing=false;cancelAnimationFrame(state.raf);
+  vid.pause();$("musicEl").pause();$("ttsEl").pause();
+  if(window.speechSynthesis)speechSynthesis.cancel();
+}
+$("playBtn").onclick=()=>startPlayback(false);
+$("stopBtn").onclick=()=>{stopPlayback();drawIdle();};
+
+/* export with mixed audio */
+let audioCtx=null,mixDest=null;
+function ensureAudioGraph(){
+  if(audioCtx)return;
+  audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+  mixDest=audioCtx.createMediaStreamDestination();
+  const hook=(el,gain)=>{
+    try{const src=audioCtx.createMediaElementSource(el);const g=audioCtx.createGain();g.gain.value=gain;
+      src.connect(g);g.connect(mixDest);g.connect(audioCtx.destination);}catch(e){}
+  };
+  hook(vid,1);hook($("musicEl"),0.5);hook($("ttsEl"),1);
+}
+$("exportBtn").onclick=async()=>{
+  if(!state.scenes.length){status("Chưa có cảnh nào để xuất.","warn");return;}
+  if(!window.MediaRecorder){status("Trình duyệt này không hỗ trợ xuất video. Dùng Chrome trên máy tính giúp em.","err");return;}
+  ensureAudioGraph();await audioCtx.resume();
+  const stream=canvas.captureStream(30);
+  mixDest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+  const mime=["video/mp4;codecs=avc1,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm"]
+    .find(m=>MediaRecorder.isTypeSupported(m))||"";
+  const rec=new MediaRecorder(stream,{mimeType:mime||undefined,videoBitsPerSecond:6000000});
+  const chunks=[];rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+  const done=new Promise(res=>rec.onstop=res);
+  $("exportBtn").disabled=true;
+  status("Đang render video "+totalDur().toFixed(0)+" giây, sếp đừng đóng tab…");
+  rec.start(250);
+  const ok=await startPlayback(true);
+  rec.stop();await done;
+  $("exportBtn").disabled=false;
+  if(!ok){status("Đã dừng render.","warn");return;}
+  const ext=mime.includes("mp4")?"mp4":"webm";
+  const blob=new Blob(chunks,{type:mime||"video/webm"});
+  const url=URL.createObjectURL(blob);
+  $("outbox").innerHTML=`<video id="outvid" src="${url}" controls playsinline></video>
+    <a class="dl" href="${url}" download="clipai-video.${ext}">Tải video .${ext} (${(blob.size/1048576).toFixed(1)} MB)</a>`;
+  status("Xuất xong! Video nằm ngay dưới khung xem thử, bấm nút xanh để tải về."+
+    (ext==="webm"?" Trình duyệt này xuất .webm, TikTok vẫn đăng được; muốn .mp4 thì mở bằng Chrome mới nhất.":""));
+  drawIdle();
+};
+applyRatio();drawIdle();
+window.__clipai={state,generateOffline,startPlayback,totalDur};
+</script>
+</body>
+</html>
