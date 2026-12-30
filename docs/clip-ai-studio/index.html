@@ -135,7 +135,14 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:8px}
     </div>
     <button id="genBtn">AI viết kịch bản + chia cảnh</button>
     <button class="ghost" id="listenBtn">AI nghe tiếng trong các clip (OpenAI Whisper)</button>
-    <button class="ghost" id="ttsBtn">Tạo giọng đọc AI để xuất kèm video (OpenAI TTS)</button>
+    <label>Giọng đọc tiếng Việt (miễn phí, không cần key)</label>
+    <select id="ttsVoice">
+      <option value="kim-thanh" selected>Nữ miền Nam — Kim Thanh</option>
+      <option value="mai-anh">Nữ miền Bắc — Mai Anh</option>
+      <option value="adam">Nam miền Nam — Adam</option>
+      <option value="duc-tri">Nam miền Bắc — Đức Trí</option>
+    </select>
+    <button id="ttsBtn">🎙 Tạo giọng đọc tiếng Việt để xuất kèm video</button>
     <div id="status"></div>
   </div>
 </section>
@@ -200,6 +207,7 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:8px}
 <video id="hiddenVid" playsinline crossorigin="anonymous" style="display:none"></video>
 <audio id="musicEl" loop crossorigin="anonymous"></audio>
 <audio id="ttsEl" crossorigin="anonymous"></audio>
+<script src="https://cdn.jsdelivr.net/npm/vivut@1.0.1"></script>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
@@ -385,19 +393,22 @@ $("listenBtn").onclick=async()=>{
   }
   status("AI nghe xong. Bấm AI viết kịch bản để AI dùng nội dung thật trong clip.");
 };
+let vivutP=null;
+function loadVivut(){if(!vivutP)vivutP=window.ViVut?ViVut.load():Promise.reject(new Error("chưa tải được bộ giọng"));return vivutP;}
 $("ttsBtn").onclick=async()=>{
-  const key=$("apiKey").value.trim();
-  if($("provider").value!=="openai"||!key){status("Giọng đọc xuất file cần API key OpenAI ở bước 3.","warn");$("aiMode").value="api";$("apiBox").hidden=false;return;}
   if(!state.scenes.length){status("Chưa có kịch bản. Bấm AI viết kịch bản trước.","warn");return;}
-  status("Đang tạo giọng đọc AI…");
-  const text=state.scenes.map(s=>s.text).join(" ");
-  const r=await fetch("https://api.openai.com/v1/audio/speech",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+key},
-    body:JSON.stringify({model:"gpt-4o-mini-tts",voice:"nova",input:text,instructions:"Đọc tiếng Việt tự nhiên, năng lượng bán hàng, rõ chữ."})});
-  if(!r.ok){const j=await r.json().catch(()=>({}));status("TTS lỗi: "+(j.error?.message||r.status),"err");return;}
-  const blob=await r.blob();state.ttsUrl=URL.createObjectURL(blob);$("ttsEl").src=state.ttsUrl;
-  state.ttsDur=await new Promise(res=>{const a=new Audio(state.ttsUrl);a.onloadedmetadata=()=>res(a.duration||0);a.onerror=()=>res(0);});
-  if(state.ttsDur>0){const total=state.scenes.reduce((a,s)=>a+s.dur,0);state.scenes.forEach(s=>s.dur=+(s.dur*state.ttsDur/total).toFixed(1));renderScenes();}
-  status("Giọng đọc AI đã sẵn sàng ("+state.ttsDur.toFixed(1)+"s), sẽ nằm trong file khi xuất video.");
+  status("Đang tạo giọng đọc tiếng Việt… lần đầu tải bộ giọng khoảng 1,3MB.");
+  try{
+    const tts=await loadVivut();
+    const text=state.scenes.map(s=>s.text).join(" ");
+    const audio=await tts.speak(text,{voice:$("ttsVoice").value});
+    const wav=audio.toWav("bytes");
+    const blob=new Blob([wav],{type:"audio/wav"});
+    state.ttsUrl=URL.createObjectURL(blob);$("ttsEl").src=state.ttsUrl;
+    state.ttsDur=await new Promise(res=>{const a=new Audio(state.ttsUrl);a.onloadedmetadata=()=>res(a.duration||0);a.onerror=()=>res(0);});
+    if(state.ttsDur>0){const total=state.scenes.reduce((a,s)=>a+s.dur,0);state.scenes.forEach(s=>s.dur=+(s.dur*state.ttsDur/total).toFixed(1));renderScenes();}
+    status("Giọng đọc tiếng Việt đã sẵn sàng ("+state.ttsDur.toFixed(1)+"s). Bấm Xem thử để nghe, xuất video sẽ có giọng này.");
+  }catch(e){status("Tạo giọng lỗi: "+e.message+" — kiểm tra mạng rồi bấm lại giúp em.","err");}
 };
 /* ---------- scenes / timeline ---------- */
 function renderScenes(){
@@ -707,12 +718,9 @@ function drawIdle(){
   }
   state.sceneIdx=-1;drawFrame(0.01);
 }
-function speak(text){
-  if(state.exporting||!window.speechSynthesis)return;
-  speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(text);u.lang="vi-VN";u.rate=1.05;
-  const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.startsWith("vi"));
-  if(v)u.voice=v;speechSynthesis.speak(u);
+async function speak(text){
+  if(state.exporting)return;
+  try{const tts=await loadVivut();tts.play(text,{voice:$("ttsVoice").value});}catch(e){}
 }
 function onSceneStart(scene,clip){
   if(!scene)return;
@@ -746,7 +754,7 @@ async function startPlayback(exporting){
 function stopPlayback(){
   state.playing=false;cancelAnimationFrame(state.raf);
   vid.pause();$("musicEl").pause();$("ttsEl").pause();
-  if(window.speechSynthesis)speechSynthesis.cancel();
+  
 }
 $("playBtn").onclick=()=>startPlayback(false);
 $("stopBtn").onclick=()=>{stopPlayback();drawIdle();};
