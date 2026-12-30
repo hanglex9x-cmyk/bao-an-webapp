@@ -71,7 +71,7 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:8px}
     <h2><span class="step">2</span> Chọn kiểu video</h2>
     <div class="row">
       <div><label>Mục tiêu</label><select id="goal"><option value="viral">Viral / nhiều view</option><option value="sales" selected>Bán hàng / chốt đơn</option><option value="trust">Uy tín / chuyên gia</option></select></div>
-      <div><label>Ngành hàng</label><select id="industry"><option value="bds">Bất động sản</option><option value="fashion">Thời trang</option><option value="beauty">Mỹ phẩm / làm đẹp</option><option value="food">Ăn uống</option><option value="edu">Giáo dục</option><option value="other">Khác</option></select></div>
+      <div><label>Ngành hàng</label><select id="industry"><option value="rem" selected>Rèm cửa & nội thất</option><option value="bds">Bất động sản</option><option value="fashion">Thời trang</option><option value="beauty">Mỹ phẩm / làm đẹp</option><option value="food">Ăn uống</option><option value="edu">Giáo dục</option><option value="other">Khác</option></select></div>
     </div>
     <div class="row">
       <div><label>Giọng đọc</label><select id="voiceMode"><option value="ai" selected>Giọng AI đọc kịch bản</option><option value="orig">Giữ tiếng gốc trong clip</option><option value="auto">AI tự chọn</option></select></div>
@@ -213,6 +213,12 @@ $("sampleBtn").onclick=()=>{
 
 /* ---------- script engines ---------- */
 const IND={
+ rem:{tags:"#remcua #remdep #thietkenoithat #remphongngu #remphongkhach #xuhuong",lines:(p,s)=>[
+   `Phòng nắng gắt mà treo ${p} lên là dịu hẳn luôn.`,
+   `Điểm ăn tiền nhất: ${s}.`,
+   "Rèm hai lớp, lớp voan lấy sáng nhẹ, lớp vải chính cản nắng cho phòng mát và riêng tư.",
+   "May đo đúng kích thước cửa, nếp sóng đều, chọn màu vải hợp nội thất nhà mình.",
+   "Nhắn tin để được tư vấn mẫu vải và kiểu rèm hợp phòng của bạn."]},
  bds:{tags:"#batdongsan #canhodep #muanhadep #reviewnha #xuhuong",lines:(p,s)=>[
    `Đây là ${p} mà nhiều người đang hỏi nhất tuần này.`,
    `Điểm ăn tiền nhất: ${s}.`,
