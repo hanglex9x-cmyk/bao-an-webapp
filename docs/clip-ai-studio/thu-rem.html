@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thử Rèm Lên Ảnh Phòng — ClipAI Studio</title>
+<style>
+:root{--bg:#0b0e17;--panel:#141926;--panel2:#1b2236;--line:#2a3350;--txt:#eef1ff;--mut:#9aa6c7;--acc:#6c5cff;--acc2:#00d4a6}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt)}
+header{padding:14px 20px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,#141926,#1a1440)}
+.logo{font-size:22px;font-weight:800}.logo span{color:var(--acc2)}
+.tag{color:var(--mut);font-size:13px;margin-top:2px}
+main{display:grid;grid-template-columns:1fr 340px;gap:16px;padding:16px;max-width:1400px;margin:auto}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:16px}
+.card h2{font-size:15px;margin:0 0 10px}
+label{display:block;font-size:12px;color:var(--mut);margin:12px 0 4px}
+select,input[type=text]{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:9px 11px;font-size:14px}
+input[type=range]{width:100%}
+button{background:var(--acc);color:#fff;border:0;border-radius:10px;padding:11px 14px;font-size:14px;font-weight:700;cursor:pointer;width:100%;margin-top:10px}
+button.ghost{background:var(--panel2);border:1px solid var(--line);color:var(--txt)}
+button.green{background:var(--acc2);color:#04241b}
+.swatches{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:6px}
+.sw{height:38px;border-radius:9px;border:2px solid var(--line);cursor:pointer}
+.sw.sel{border-color:#ffd166;box-shadow:0 0 0 2px rgba(255,209,102,.5)}
+.stagewrap{position:relative;text-align:center}
+canvas#stage{max-width:100%;height:auto;border-radius:14px;background:#000;touch-action:none;cursor:move}
+.hint{font-size:12px;color:var(--mut);line-height:1.55}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.drop{border:2px dashed var(--line);border-radius:14px;padding:18px;text-align:center;color:var(--mut);cursor:pointer}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Thử Rèm <span>Lên Ảnh Phòng</span></div>
+  <div class="tag">Tải ảnh phòng của khách → kéo khung rèm vào đúng cửa → đổi mẫu vải, kéo mở/đóng → tải ảnh gửi khách</div>
+</header>
+<main>
+<section>
+  <div class="card stagewrap">
+    <canvas id="stage" width="1080" height="810"></canvas>
+    <p class="hint">Kéo 4 góc vàng cho khớp khung cửa · kéo giữa khung để di chuyển · ảnh phòng mẫu chỉ để test, tải ảnh thật của khách lên sẽ đẹp hơn</p>
+    <div class="row">
+      <button id="beforeBtn" class="ghost">👁 Giữ để xem trước khi treo</button>
+      <button id="dlBtn" class="green">⬇ Tải ảnh đã thử rèm</button>
+    </div>
+  </div>
+</section>
+<section>
+  <div class="card">
+    <h2>1 · Ảnh phòng</h2>
+    <div class="drop" id="drop">📷 Bấm để tải ảnh phòng / cửa sổ<br><span class="hint">hoặc kéo thả ảnh vào đây</span></div>
+    <input type="file" id="file" accept="image/*" hidden>
+    <button id="sampleBtn" class="ghost">Dùng phòng mẫu</button>
+  </div>
+  <div class="card">
+    <h2>2 · Kiểu rèm &amp; mẫu vải</h2>
+    <label>Kiểu rèm</label>
+    <select id="type">
+      <option value="hailop">Rèm vải hai lớp (voan + vải chính)</option>
+      <option value="cauvong">Rèm cầu vồng</option>
+      <option value="toong">Rèm tổ ong</option>
+      <option value="batcuon">Rèm bạt cuốn</option>
+      <option value="intranh">Rèm tổ ong in tranh</option>
+    </select>
+    <label>Màu vải</label>
+    <div class="swatches" id="swatches"></div>
+    <label>Hoặc chọn màu khác</label>
+    <input type="color" id="colorPick" value="#c9b8a3" style="width:100%;height:40px;background:none;border:0">
+    <label>Kéo mở / đóng rèm: <span id="openVal">0%</span></label>
+    <input type="range" id="open" min="0" max="85" value="0">
+    <label>Độ sâu nếp sóng</label>
+    <input type="range" id="wave" min="0" max="100" value="55">
+    <label>Độ đậm màu vải</label>
+    <input type="range" id="alpha" min="55" max="100" value="96">
+  </div>
+  <div class="card">
+    <h2>3 · Gửi khách</h2>
+    <label>Tên mẫu rèm (hiện trên ảnh)</label>
+    <input type="text" id="label" placeholder="Ví dụ: Rèm hai lớp màu be sữa">
+    <button id="copyBtn" class="ghost">Copy lời nhắn gửi khách</button>
+    <p class="hint" id="msgHint"></p>
+  </div>
+</section>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const canvas=$("stage"),ctx=canvas.getContext("2d");
+const state={img:null,imgW:1080,imgH:810,
+  quad:[{x:.30,y:.10},{x:.72,y:.10},{x:.72,y:.82},{x:.30,y:.82}],
+  color:"#c9b8a3",showCurtain:true};
+const COLORS=["#c9b8a3","#e8e0d0","#8a9a7b","#5b7a99","#33415c","#7a4a3a","#b76e79","#e3c878","#f2f2f2","#4a4a4a","#2e5e4e","#c96f4a"];
+COLORS.forEach((c,i)=>{
+  const d=document.createElement("div");d.className="sw"+(i===0?" sel":"");d.style.background=c;d.title=c;
+  d.onclick=()=>{state.color=c;$("colorPick").value=c;document.querySelectorAll(".sw").forEach(x=>x.classList.remove("sel"));d.classList.add("sel");draw();};
+  $("swatches").appendChild(d);
+});
+$("colorPick").oninput=e=>{state.color=e.target.value;document.querySelectorAll(".sw").forEach(x=>x.classList.remove("sel"));draw();};
+["type","open","wave","alpha","label"].forEach(id=>$(id).addEventListener("input",()=>{
+  $("openVal").textContent=$("open").value+"%";draw();
+}));
+
+function hexRgb(h){const n=parseInt(h.slice(1),16);return[n>>16&255,n>>8&255,n&255];}
+function shade(h,f){const[r,g,b]=hexRgb(h);const m=v=>Math.max(0,Math.min(255,Math.round(v*f)));return`rgb(${m(r)},${m(g)},${m(b)})`;}
+
+function sampleRoom(){
+  const c=document.createElement("canvas");c.width=1080;c.height=810;const x=c.getContext("2d");
+  const wall=x.createLinearGradient(0,0,0,810);wall.addColorStop(0,"#e9e2d5");wall.addColorStop(1,"#d8cbb6");
+  x.fillStyle=wall;x.fillRect(0,0,1080,810);
+  x.fillStyle="#b08968";x.fillRect(0,640,1080,170);
+  x.strokeStyle="rgba(0,0,0,.15)";for(let i=0;i<9;i++){x.beginPath();x.moveTo(i*135,640);x.lineTo(i*135-60,810);x.stroke();}
+  // window with bright sky (curtain will cover)
+  x.fillStyle="#fdf6e3";x.fillRect(324,81,454,583);
+  const sky=x.createLinearGradient(0,81,0,664);sky.addColorStop(0,"#bfe3ff");sky.addColorStop(1,"#fff3c4");
+  x.fillStyle=sky;x.fillRect(340,97,422,551);
+  x.fillStyle="#ffe08a";x.beginPath();x.arc(690,190,52,0,7);x.fill();
+  x.fillStyle="rgba(255,255,255,.85)";
+  [[430,200,60],[500,185,45],[600,300,50]].forEach(([cx,cy,r])=>{x.beginPath();x.arc(cx,cy,r,0,7);x.fill();});
+  x.strokeStyle="#8a7a63";x.lineWidth=10;x.strokeRect(340,97,422,551);
+  x.beginPath();x.moveTo(551,97);x.lineTo(551,648);x.moveTo(340,372);x.lineTo(762,372);x.stroke();
+  // sofa
+  x.fillStyle="#7d8c74";x.beginPath();x.roundRect(120,560,520,130,26);x.fill();
+  x.fillStyle="#6d7c64";x.beginPath();x.roundRect(100,600,90,110,22);x.fill();x.beginPath();x.roundRect(570,600,90,110,22);x.fill();
+  x.fillStyle="#e8dcc8";x.beginPath();x.roundRect(230,585,110,80,16);x.fill();
+  x.fillStyle="#c96f4a";x.beginPath();x.roundRect(380,585,110,80,16);x.fill();
+  // plant + lamp
+  x.fillStyle="#a9714b";x.fillRect(920,640,70,80);
+  x.strokeStyle="#4a7a4f";x.lineWidth=7;
+  for(let i=0;i<6;i++){x.beginPath();x.moveTo(955,645);x.quadraticCurveTo(955+(i-2.5)*36,540,955+(i-2.5)*55,470+Math.abs(i-2.5)*22);x.stroke();}
+  x.fillStyle="#3a3a3a";x.fillRect(66,430,8,230);
+  x.fillStyle="#f2d492";x.beginPath();x.moveTo(28,430);x.lineTo(112,430);x.lineTo(92,360);x.lineTo(48,360);x.closePath();x.fill();
+  const img=new Image();img.onload=()=>{state.img=img;state.imgW=1080;state.imgH=810;fitCanvas();draw();};
+  img.src=c.toDataURL();
+}
+function fitCanvas(){
+  const maxW=1080,scale=Math.min(1,maxW/state.imgW);
+  canvas.width=Math.round(state.imgW*scale);canvas.height=Math.round(state.imgH*scale);
+}
+function loadFile(f){
+  if(!f)return;const url=URL.createObjectURL(f);const img=new Image();
+  img.onload=()=>{state.img=img;state.imgW=img.naturalWidth;state.imgH=img.naturalHeight;fitCanvas();draw();};
+  img.src=url;
+}
+$("drop").onclick=()=>$("file").click();
+$("file").onchange=e=>loadFile(e.target.files[0]);
+$("drop").ondragover=e=>{e.preventDefault();};
+$("drop").ondrop=e=>{e.preventDefault();loadFile(e.dataTransfer.files[0]);};
+$("sampleBtn").onclick=sampleRoom;
+
+function quadPx(){return state.quad.map(p=>({x:p.x*canvas.width,y:p.y*canvas.height}));}
+function lerp(a,b,t){return a+(b-a)*t;}
+function pointAt(u,v){ // u across, v down, bilinear on quad
+  const q=quadPx();
+  const tx=lerp(q[0].x,q[1].x,u),ty=lerp(q[0].y,q[1].y,u);
+  const bx=lerp(q[3].x,q[2].x,u),by=lerp(q[3].y,q[2].y,u);
+  return{x:lerp(tx,bx,v),y:lerp(ty,by,v)};
+}
+function drawCurtain(){
+  const type=$("type").value,open=+$("open").value/100,wave=+$("wave").value/100,alpha=+$("alpha").value/100;
+  const col=state.color;
+  ctx.save();ctx.globalAlpha=alpha;
+  const strips=140;
+  // fabric region: hai lop opens to both sides; others roll up from bottom
+  for(let i=0;i<strips;i++){
+    const u0=i/strips,u1=(i+1)/strips,um=(u0+u1)/2;
+    let vTop=0,vBot=1;
+    if(type==="hailop"){
+      const edge=open/2;
+      if(open>0.02&&um>edge&&um<1-edge){
+        // sheer voan in the opened middle
+        drawStrip(u0,u1,0,1,"rgba(255,255,255,0.28)",wave*0.5,um);
+        continue;
+      }
+    }else{
+      vBot=1-open; // rolled up
+      if(vBot<=0.02)continue;
+    }
+    let f=1;
+    if(type==="hailop")f=1-wave*0.45*(0.5+0.5*Math.sin(um*Math.PI*22));
+    else if(type==="cauvong")f=1; // bands drawn below
+    else if(type==="toong"||type==="intranh")f=0.97;
+    else f=1-wave*0.12*(0.5+0.5*Math.sin(um*Math.PI*6));
+    drawStrip(u0,u1,vTop,vBot,shade(col,f),wave,um);
+  }
+  // horizontal detail bands
+  if(type==="cauvong"||type==="toong"||type==="intranh"){
+    const bands=type==="cauvong"?9:16,bot=1-open;
+    for(let b=0;b<bands;b++){
+      const v0=bot*b/bands,v1=bot*(b+1)/bands;
+      const sheer=type==="cauvong"&&b%2===1;
+      ctx.globalAlpha=alpha*(sheer?0.35:0.16);
+      ctx.fillStyle=sheer?"#ffffff":"#000000";
+      poly([pointAt(0,v0),pointAt(1,v0),pointAt(1,v1),pointAt(0,v1)]);ctx.fill();
+      ctx.globalAlpha=alpha*0.5;ctx.strokeStyle="rgba(0,0,0,.35)";ctx.lineWidth=1;
+      const a=pointAt(0,v1),c=pointAt(1,v1);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(c.x,c.y);ctx.stroke();
+    }
+  }
+  if(type==="intranh"&&open<0.85){
+    // simple landscape print clipped to curtain
+    ctx.globalAlpha=alpha*0.9;
+    const tl=pointAt(0.06,0.08),br=pointAt(0.94,(1-open)*0.92);
+    const g=ctx.createLinearGradient(0,tl.y,0,br.y);
+    g.addColorStop(0,"#a8d8ea");g.addColorStop(.55,"#f7e8b0");g.addColorStop(1,"#7fb069");
+    ctx.fillStyle=g;ctx.fillRect(tl.x,tl.y,br.x-tl.x,br.y-tl.y);
+    ctx.fillStyle="#ffd166";ctx.beginPath();ctx.arc(tl.x+(br.x-tl.x)*.72,tl.y+(br.y-tl.y)*.28,(br.x-tl.x)*.09,0,7);ctx.fill();
+    ctx.fillStyle="#5a9367";ctx.beginPath();
+    ctx.moveTo(tl.x,br.y);ctx.quadraticCurveTo(tl.x+(br.x-tl.x)*.3,tl.y+(br.y-tl.y)*.55,tl.x+(br.x-tl.x)*.55,br.y);
+    ctx.quadraticCurveTo(tl.x+(br.x-tl.x)*.8,tl.y+(br.y-tl.y)*.65,br.x,br.y);ctx.closePath();ctx.fill();
+  }
+  if(type==="batcuon"||type==="cauvong"||type==="toong"||type==="intranh"){
+    // top cassette + bottom bar
+    ctx.globalAlpha=1;ctx.fillStyle="#e8e8e8";
+    poly([pointAt(-0.01,-0.015),pointAt(1.01,-0.015),pointAt(1.01,0.035),pointAt(-0.01,0.035)]);ctx.fill();
+    ctx.fillStyle="#cfcfcf";
+    const bot=1-open;
+    poly([pointAt(0,bot-0.012),pointAt(1,bot-0.012),pointAt(1,bot+0.012),pointAt(0,bot+0.012)]);ctx.fill();
+  }
+  if(type==="hailop"){
+    // curtain rod
+    const a=pointAt(-0.04,-0.02),b=pointAt(1.04,-0.02);
+    ctx.globalAlpha=1;ctx.strokeStyle="#5a4632";ctx.lineWidth=Math.max(4,canvas.height*0.008);
+    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+    ctx.fillStyle="#5a4632";[a,b].forEach(p=>{ctx.beginPath();ctx.arc(p.x,p.y,canvas.height*0.014,0,7);ctx.fill();});
+  }
+  ctx.restore();
+}
+function poly(pts){ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();}
+function drawStrip(u0,u1,v0,v1,fill,wave,um){
+  ctx.fillStyle=fill;
+  poly([pointAt(u0,v0),pointAt(u1,v0),pointAt(u1,v1),pointAt(u0,v1)]);ctx.fill();
+}
+function draw(forExport){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  if(state.img)ctx.drawImage(state.img,0,0,canvas.width,canvas.height);
+  if(state.showCurtain)drawCurtain();
+  const label=$("label").value.trim();
+  if(label&&state.showCurtain){
+    ctx.font=`700 ${Math.max(20,canvas.width*0.032)}px system-ui`;
+    const w=ctx.measureText(label).width+36,h=canvas.width*0.032+30;
+    ctx.fillStyle="rgba(10,12,24,.72)";
+    ctx.beginPath();ctx.roundRect(18,canvas.height-h-18,w,h,14);ctx.fill();
+    ctx.fillStyle="#fff";ctx.fillText(label,36,canvas.height-18-h/2+canvas.width*0.012);
+  }
+  if(!forExport){
+    const q=quadPx();
+    ctx.strokeStyle="rgba(255,209,102,.9)";ctx.lineWidth=2;ctx.setLineDash([8,6]);
+    poly(q);ctx.stroke();ctx.setLineDash([]);
+    q.forEach(p=>{ctx.fillStyle="#ffd166";ctx.beginPath();ctx.arc(p.x,p.y,13,0,7);ctx.fill();
+      ctx.fillStyle="#7a5a00";ctx.beginPath();ctx.arc(p.x,p.y,5,0,7);ctx.fill();});
+  }
+}
+/* drag corners / move quad */
+let drag=null;
+function evtPos(e){
+  const r=canvas.getBoundingClientRect();
+  return{x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};
+}
+canvas.addEventListener("pointerdown",e=>{
+  const p=evtPos(e);
+  let best=-1,bd=1e9;
+  state.quad.forEach((q,i)=>{const d=Math.hypot(q.x-p.x,(q.y-p.y)*canvas.height/canvas.width);if(d<bd){bd=d;best=i;}});
+  if(bd<0.045)drag={kind:"corner",i:best};
+  else drag={kind:"move",start:p,quad:state.quad.map(q=>({...q}))};
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener("pointermove",e=>{
+  if(!drag)return;const p=evtPos(e);
+  if(drag.kind==="corner"){
+    state.quad[drag.i]={x:Math.max(0,Math.min(1,p.x)),y:Math.max(0,Math.min(1,p.y))};
+  }else{
+    const dx=p.x-drag.start.x,dy=p.y-drag.start.y;
+    state.quad=drag.quad.map(q=>({x:Math.max(0,Math.min(1,q.x+dx)),y:Math.max(0,Math.min(1,q.y+dy))}));
+  }
+  draw();
+});
+canvas.addEventListener("pointerup",()=>drag=null);
+
+$("beforeBtn").addEventListener("pointerdown",()=>{state.showCurtain=false;draw();});
+addEventListener("pointerup",()=>{if(!state.showCurtain){state.showCurtain=true;draw();}});
+$("dlBtn").onclick=()=>{
+  draw(true);
+  const a=document.createElement("a");a.download="thu-rem-len-phong.png";
+  a.href=canvas.toDataURL("image/png");a.click();draw();
+};
+$("copyBtn").onclick=async()=>{
+  const typeName=$("type").selectedOptions[0].textContent;
+  const label=$("label").value.trim();
+  const msg=`Em gửi mình ảnh thử ${label||typeName} lên đúng phòng của mình ạ. Mình xem màu và kiểu này đã hợp chưa, muốn đổi màu/kiểu khác em thử lại ngay cho mình xem nhé.`;
+  try{await navigator.clipboard.writeText(msg);$("msgHint").textContent="Đã copy: "+msg;}
+  catch(e){$("msgHint").textContent=msg;}
+};
+sampleRoom();
+window.__thurem={state,draw};
+</script>
+</body>
+</html>
