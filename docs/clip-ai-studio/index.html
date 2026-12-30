@@ -49,6 +49,24 @@ progress{width:100%;height:10px;accent-color:var(--acc2)}
 a.dl{display:block;text-align:center;background:var(--acc2);color:#04241b;font-weight:800;border-radius:10px;padding:12px;margin-top:10px;text-decoration:none}
 video#outvid{width:100%;border-radius:12px;margin-top:10px;background:#000}
 details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:8px}
+
+.tlwrap{width:100%;background:#0b0f1e;border:1px solid var(--line);border-radius:14px;padding:10px}
+.tlhead{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--mut);margin-bottom:6px}
+.tlhead input[type=range]{width:110px}
+.tlscroll{overflow-x:auto;overflow-y:hidden;padding-bottom:6px;touch-action:pan-x}
+.tlinner{position:relative;min-width:100%}
+.tlruler{position:relative;height:18px;border-bottom:1px solid var(--line);font-size:10px;color:var(--mut)}
+.tlruler span{position:absolute;top:2px;transform:translateX(-50%)}
+.tltrack{position:relative;height:64px;margin-top:6px}
+.tlblock{position:absolute;top:0;height:64px;border-radius:10px;border:2px solid rgba(255,255,255,.25);color:#fff;overflow:hidden;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none}
+.tlblock.sel{border-color:#ffd166;box-shadow:0 0 0 2px rgba(255,209,102,.5)}
+.tlblock .t{font-size:11px;font-weight:700;padding:5px 14px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.tlblock .d{font-size:11px;padding:2px 14px;opacity:.9;pointer-events:none}
+.tlblock .edge{position:absolute;top:0;width:14px;height:100%;cursor:ew-resize;background:rgba(255,255,255,.18);touch-action:none}
+.tlblock .edge.l{left:0;border-radius:8px 0 0 8px}
+.tlblock .edge.r{right:0;border-radius:0 8px 8px 0}
+.tlplay{position:absolute;top:0;bottom:0;width:2px;background:#ff4757;z-index:5;pointer-events:none}
+.tlplay:before{content:"";position:absolute;top:0;left:-6px;border:7px solid transparent;border-top:10px solid #ff4757}
 </style>
 </head>
 <body>
@@ -63,7 +81,7 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:8px}
     <div class="drop" id="drop">Kéo thả clip / ảnh vào đây<br>hoặc bấm để chọn nhiều file</div>
     <input type="file" id="files" accept="video/*,image/*" multiple hidden>
     <div id="cliplist"></div>
-    <button class="ghost" id="sampleBtn">Tạo dự án mẫu bất động sản (test ngay)</button>
+    <button class="ghost" id="sampleBtn">Tạo dự án mẫu rèm cửa (test ngay)</button>
     <p class="hint">Clip nằm trên máy sếp, app không tải lên máy chủ nào. Chỉ khi sếp bấm AI nghe / AI viết bằng API key của sếp thì file/nội dung mới gửi tới nhà cung cấp đó.</p>
   </div>
 
@@ -121,6 +139,16 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:8px}
       <button id="playBtn" class="green">▶ Xem thử</button>
       <button id="stopBtn" class="ghost">■ Dừng</button>
     </div>
+    <div class="tlwrap">
+      <div class="tlhead"><span><b style="color:var(--txt)">Timeline</b> · kéo cảnh để đổi thứ tự · kéo mép trái/phải để cắt dài ngắn · bấm cảnh để xem tại đó</span>
+      <span>Zoom <input id="tlZoom" type="range" min="14" max="70" value="30"></span></div>
+      <div class="tlscroll" id="tlScroll"><div class="tlinner" id="tlInner">
+        <div class="tlruler" id="tlRuler"></div>
+        <div class="tltrack" id="tlTrack"></div>
+        <div class="tlplay" id="tlPlay" style="left:0"></div>
+      </div></div>
+      <div class="tlhead" style="margin:4px 0 0"><span id="tlTime">0.0s / 0.0s</span><span id="tlSel">Chưa chọn cảnh</span></div>
+    </div>
     <progress id="prog" value="0" max="100" hidden></progress>
     <button id="exportBtn">Xuất video (render ngay trên máy)</button>
     <p class="hint">Xuất video chạy theo thời gian thật: video 35 giây mất khoảng 35 giây render. Giọng đọc nghe thử bằng giọng trình duyệt; muốn giọng AI nằm trong file xuất thì bấm nút tạo giọng đọc OpenAI ở bước 3 trước, hoặc chọn giữ tiếng gốc.</p>
@@ -154,7 +182,7 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:8px}
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const state={clips:[],scenes:[],playing:false,exporting:false,ttsUrl:null,ttsDur:0,musicUrl:null,raf:0,startAt:0,sceneIdx:-1};
+const state={clips:[],scenes:[],playing:false,exporting:false,ttsUrl:null,ttsDur:0,musicUrl:null,raf:0,startAt:0,sceneIdx:-1,selScene:-1,playhead:0,pxPerSec:30};
 let uid=1;
 function status(msg,cls){const s=$("status");s.textContent=msg;s.className=cls||"";}
 function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
@@ -199,14 +227,15 @@ $("music").onchange=e=>{const f=e.target.files[0];if(f){state.musicUrl=URL.creat
 /* ---------- sample ---------- */
 $("sampleBtn").onclick=()=>{
   state.clips=[
-    {id:uid++,name:"Toàn cảnh dự án",type:"scene",url:"",dur:6,trimStart:0,trimEnd:6,transcript:"",hue:222,label:"TOÀN CẢNH DỰ ÁN"},
-    {id:uid++,name:"Phòng khách",type:"scene",url:"",dur:6,trimStart:0,trimEnd:6,transcript:"",hue:160,label:"PHÒNG KHÁCH RỘNG"},
-    {id:uid++,name:"Bếp + ban công",type:"scene",url:"",dur:6,trimStart:0,trimEnd:6,transcript:"",hue:28,label:"BẾP + BAN CÔNG"},
-    {id:uid++,name:"Vị trí metro",type:"scene",url:"",dur:6,trimStart:0,trimEnd:6,transcript:"",hue:280,label:"5 PHÚT TỚI METRO"},
+    {id:uid++,name:"Cửa sổ nắng gắt",type:"scene",url:"",dur:6,trimStart:0,trimEnd:6,transcript:"",hue:222,label:"PHÒNG NẮNG GẮT"},
+    {id:uid++,name:"Rèm hai lớp",type:"scene",url:"",dur:6,trimStart:0,trimEnd:6,transcript:"",hue:160,label:"VOAN + VẢI CẢN NẮNG"},
+    {id:uid++,name:"Mẫu vải",type:"scene",url:"",dur:6,trimStart:0,trimEnd:6,transcript:"",hue:28,label:"CHỌN MÀU HỢP NỘI THẤT"},
+    {id:uid++,name:"Phòng khách hoàn thiện",type:"scene",url:"",dur:6,trimStart:0,trimEnd:6,transcript:"",hue:280,label:"MAY ĐO ĐÚNG CỬA"},
   ];
-  $("product").value="Căn hộ 2 phòng ngủ gần metro";
-  $("selling").value="Giá từ 1,89 tỷ, sổ hồng riêng, 5 phút tới ga metro, tặng full nội thất, hỗ trợ vay 70%";
-  $("cta").value="Inbox xem nhà thực tế ngay";
+  $("industry").value="rem";
+  $("product").value="rèm hai lớp cản nắng";
+  $("selling").value="voan lấy sáng, vải chính cản nắng, may đo đúng cửa, nếp sóng đều";
+  $("cta").value="Nhắn tin tư vấn mẫu vải";
   renderClips();generateOffline();drawIdle();
   status("Dự án mẫu đã sẵn sàng. Bấm Xem thử hoặc Xuất video luôn.");
 };
@@ -360,9 +389,10 @@ function renderScenes(){
     <label>Gắn clip</label><select onchange="setSceneClip(${s.id},this.value)">
       ${state.clips.map(x=>`<option value="${x.id}" ${x.id===s.clipId?"selected":""}>${esc(x.name)}</option>`).join("")}
     </select></div>`;}).join("")||'<p class="hint">Chưa có cảnh nào.</p>';
+  renderTimeline();
 }
 window.setSceneText=(id,v)=>{const s=state.scenes.find(x=>x.id===id);if(s)s.text=v;};
-window.setSceneDur=(id,v)=>{const s=state.scenes.find(x=>x.id===id);if(s)s.dur=Math.max(1,parseFloat(v)||3);};
+window.setSceneDur=(id,v)=>{const s=state.scenes.find(x=>x.id===id);if(s){s.dur=Math.max(1,parseFloat(v)||3);renderTimeline();}};
 window.setSceneClip=(id,v)=>{const s=state.scenes.find(x=>x.id===id);if(s)s.clipId=+v;};
 window.delScene=id=>{state.scenes=state.scenes.filter(x=>x.id!==id);renderScenes();};
 $("addSceneBtn").onclick=()=>{state.scenes.push({id:uid++,clipId:state.clips[0]?.id||0,text:"Câu thoại mới…",dur:4});renderScenes();};
@@ -382,6 +412,76 @@ $("loadProj").onchange=async e=>{
   state.scenes=(d.scenes||[]).map((s,i)=>({id:uid++,clipId:state.clips[Math.min(i,state.clips.length-1)]?.id||0,text:s.text,dur:s.dur||4}));
   applyRatio();renderScenes();drawIdle();status("Đã mở dự án. Nạp lại clip gốc rồi gắn từng cảnh nếu cần.");
 };
+
+
+/* ---------- CapCut-style timeline ---------- */
+const TL_COLORS=["#e17055","#00b894","#0984e3","#6c5ce7","#d63031","#e84393","#00cec9","#fdcb6e"];
+function sceneStart(i){let a=0;for(let k=0;k<i;k++)a+=state.scenes[k].dur;return a;}
+function fmtT(v){return v.toFixed(1)+"s";}
+function renderTimeline(){
+  const track=$("tlTrack"),ruler=$("tlRuler"),inner=$("tlInner");if(!track)return;
+  const total=totalDur(),pps=state.pxPerSec;
+  const w=Math.max($("tlScroll").clientWidth-4,total*pps+40);
+  inner.style.width=w+"px";
+  let rh="";const step=pps>=40?2:(pps>=22?5:10);
+  for(let t=0;t<=total;t+=step)rh+=`<span style="left:${t*pps}px">${t}s</span>`;
+  ruler.innerHTML=rh;
+  track.innerHTML=state.scenes.map((sc,i)=>{
+    const c=state.clips.find(x=>x.id===sc.clipId);
+    return `<div class="tlblock${sc.id===state.selScene?" sel":""}" data-id="${sc.id}" data-i="${i}"
+      style="left:${sceneStart(i)*pps}px;width:${Math.max(26,sc.dur*pps-3)}px;background:${TL_COLORS[i%TL_COLORS.length]}">
+      <div class="edge l" data-edge="l"></div><div class="edge r" data-edge="r"></div>
+      <div class="t">Cảnh ${i+1} · ${esc(c?c.name:"")}</div><div class="d">${sc.dur.toFixed(1)}s</div></div>`;
+  }).join("")||'<p class="hint" style="margin:14px 4px">Chưa có cảnh — tạo kịch bản rồi kéo thả tại đây.</p>';
+  $("tlPlay").style.left=(state.playhead*pps)+"px";
+  $("tlTime").textContent=fmtT(state.playhead)+" / "+fmtT(total);
+  const si=state.scenes.findIndex(x=>x.id===state.selScene);
+  $("tlSel").textContent=si>=0?("Đang chọn cảnh "+(si+1)+" · "+state.scenes[si].dur.toFixed(1)+"s"):"Chưa chọn cảnh";
+  track.querySelectorAll(".tlblock").forEach(el=>el.addEventListener("pointerdown",tlDown));
+}
+function seekTo(t){
+  const total=totalDur();state.playhead=Math.max(0,Math.min(total-0.01,t||0));
+  if(state.scenes.length)drawFrame(state.playhead);
+  $("tlPlay").style.left=(state.playhead*state.pxPerSec)+"px";
+  $("tlTime").textContent=fmtT(state.playhead)+" / "+fmtT(total);
+}
+function tlDown(e){
+  const el=e.currentTarget,id=+el.dataset.id,idx=+el.dataset.i;
+  const sc=state.scenes.find(x=>x.id===id);if(!sc)return;
+  state.selScene=id;
+  const edge=e.target.dataset?e.target.dataset.edge:null;
+  const startX=e.clientX,startDur=sc.dur,startLeft=sceneStart(idx);
+  let moved=false;
+  const move=ev=>{
+    const dx=(ev.clientX-startX)/state.pxPerSec;
+    if(Math.abs(ev.clientX-startX)>3)moved=true;
+    if(edge==="r"){sc.dur=Math.max(1,Math.round((startDur+dx)*10)/10);}
+    else if(edge==="l"){sc.dur=Math.max(1,Math.round((startDur-dx)*10)/10);}
+    else{
+      const target=startLeft+dx;let acc=0,newIdx=state.scenes.length-1;
+      for(let k=0;k<state.scenes.length;k++){if(target<acc+state.scenes[k].dur/2){newIdx=k;break;}acc+=state.scenes[k].dur;}
+      const cur=state.scenes.indexOf(sc);
+      if(newIdx!==cur){state.scenes.splice(cur,1);state.scenes.splice(newIdx,0,sc);}
+    }
+    renderTimeline();
+  };
+  const up=ev=>{
+    removeEventListener("pointermove",move);removeEventListener("pointerup",up);
+    if(!moved&&!edge)seekTo(sceneStart(state.scenes.indexOf(sc))+0.01);
+    renderScenes();seekTo(state.playhead);
+  };
+  addEventListener("pointermove",move);addEventListener("pointerup",up);
+  e.preventDefault();
+}
+$("tlZoom").oninput=e=>{state.pxPerSec=+e.target.value;renderTimeline();};
+$("tlRuler").addEventListener("pointerdown",e=>{
+  const rect=$("tlInner").getBoundingClientRect();
+  const scrub=ev=>seekTo((ev.clientX-rect.left)/state.pxPerSec);
+  scrub(e);
+  const mv=ev=>scrub(ev);
+  const up=()=>{removeEventListener("pointermove",mv);removeEventListener("pointerup",up);};
+  addEventListener("pointermove",mv);addEventListener("pointerup",up);
+});
 
 /* ---------- canvas preview & export ---------- */
 const canvas=$("stage"),ctx=canvas.getContext("2d"),vid=$("hiddenVid");
@@ -532,7 +632,7 @@ async function startPlayback(exporting){
       if(!state.playing){resolve(false);return;}
       const el=(now-state.startAt)/1000;
       if(el>=total){drawFrame(total-0.01);stopPlayback();resolve(true);return;}
-      drawFrame(el);state.raf=requestAnimationFrame(tick);
+      state.playhead=el;drawFrame(el);$("tlPlay").style.left=(el*state.pxPerSec)+"px";$("tlTime").textContent=fmtT(el)+" / "+fmtT(total);state.raf=requestAnimationFrame(tick);
     };
     state.raf=requestAnimationFrame(tick);
   });
@@ -584,7 +684,7 @@ $("exportBtn").onclick=async()=>{
     (ext==="webm"?" Trình duyệt này xuất .webm, TikTok vẫn đăng được; muốn .mp4 thì mở bằng Chrome mới nhất.":""));
   drawIdle();
 };
-applyRatio();drawIdle();
+applyRatio();drawIdle();renderTimeline();
 window.__clipai={state,generateOffline,startPlayback,totalDur};
 </script>
 </body>
