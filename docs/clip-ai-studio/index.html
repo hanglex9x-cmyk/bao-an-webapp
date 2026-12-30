@@ -67,6 +67,14 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:8px}
 .tlblock .edge.r{right:0;border-radius:0 8px 8px 0}
 .tlplay{position:absolute;top:0;bottom:0;width:2px;background:#ff4757;z-index:5;pointer-events:none}
 .tlplay:before{content:"";position:absolute;top:0;left:-6px;border:7px solid transparent;border-top:10px solid #ff4757}
+
+.tltools{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.tltools button{width:auto;margin:0;padding:7px 11px;font-size:12px}
+.tltools select{width:auto;padding:7px 9px;font-size:12px}
+.tltrack.text{height:34px}.tltrack.audio{height:26px}
+.tlblock.txt{height:34px;background:#8e44ad}
+.tlblock.aud{height:26px;background:#16a085;cursor:default}
+.tllabel{font-size:10px;color:var(--mut);margin-top:6px}
 </style>
 </head>
 <body>
@@ -142,9 +150,22 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:8px}
     <div class="tlwrap">
       <div class="tlhead"><span><b style="color:var(--txt)">Timeline</b> · kéo cảnh để đổi thứ tự · kéo mép trái/phải để cắt dài ngắn · bấm cảnh để xem tại đó</span>
       <span>Zoom <input id="tlZoom" type="range" min="14" max="70" value="30"></span></div>
+      <div class="tltools">
+        <button class="ghost" id="splitBtn">✂ Tách cảnh</button>
+        <button class="ghost" id="dupBtn">⧉ Nhân bản</button>
+        <button class="ghost" id="delBtn">🗑 Xoá cảnh</button>
+        <button class="ghost" id="undoBtn">↩ Hoàn tác</button>
+        <button class="ghost" id="redoBtn">↪ Làm lại</button>
+        <button id="addTextBtn">T+ Thêm chữ</button>
+        <select id="sceneSpeed" title="Tốc độ cảnh"><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="1.5">1.5x</option><option value="2">2x</option></select>
+        <select id="sceneFilter" title="Bộ lọc cảnh"><option value="none">Không lọc</option><option value="warm">Ấm</option><option value="cool">Lạnh</option><option value="vivid">Rực màu</option><option value="bw">Đen trắng</option><option value="bright">Sáng</option></select>
+        <select id="sceneTrans" title="Chuyển cảnh"><option value="none">Chuyển: cắt</option><option value="fade">Chuyển: mờ dần</option><option value="zoom">Chuyển: phóng</option></select>
+      </div>
       <div class="tlscroll" id="tlScroll"><div class="tlinner" id="tlInner">
         <div class="tlruler" id="tlRuler"></div>
-        <div class="tltrack" id="tlTrack"></div>
+        <div class="tllabel">🎬 Video</div><div class="tltrack" id="tlTrack"></div>
+        <div class="tllabel">T Chữ (kéo để dời, kéo mép để dài ngắn, bấm đúp sửa chữ)</div><div class="tltrack text" id="tlText"></div>
+        <div class="tllabel">🎵 Nhạc / tiếng</div><div class="tltrack audio" id="tlAudio"></div>
         <div class="tlplay" id="tlPlay" style="left:0"></div>
       </div></div>
       <div class="tlhead" style="margin:4px 0 0"><span id="tlTime">0.0s / 0.0s</span><span id="tlSel">Chưa chọn cảnh</span></div>
@@ -182,7 +203,7 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:8px}
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const state={clips:[],scenes:[],playing:false,exporting:false,ttsUrl:null,ttsDur:0,musicUrl:null,raf:0,startAt:0,sceneIdx:-1,selScene:-1,playhead:0,pxPerSec:30};
+const state={clips:[],scenes:[],playing:false,exporting:false,ttsUrl:null,ttsDur:0,musicUrl:null,raf:0,startAt:0,sceneIdx:-1,selScene:-1,playhead:0,pxPerSec:30,texts:[],selText:-1,hist:[],future:[]};
 let uid=1;
 function status(msg,cls){const s=$("status");s.textContent=msg;s.className=cls||"";}
 function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
@@ -433,6 +454,15 @@ function renderTimeline(){
       <div class="edge l" data-edge="l"></div><div class="edge r" data-edge="r"></div>
       <div class="t">Cảnh ${i+1} · ${esc(c?c.name:"")}</div><div class="d">${sc.dur.toFixed(1)}s</div></div>`;
   }).join("")||'<p class="hint" style="margin:14px 4px">Chưa có cảnh — tạo kịch bản rồi kéo thả tại đây.</p>';
+  const tt=$("tlText");
+  if(tt){tt.innerHTML=state.texts.map(t=>`<div class="tlblock txt${t.id===state.selText?" sel":""}" data-tid="${t.id}"
+    style="left:${t.start*pps}px;width:${Math.max(30,t.dur*pps-3)}px"><div class="edge l" data-edge="l"></div><div class="edge r" data-edge="r"></div>
+    <div class="t">${esc(t.text)}</div></div>`).join("");
+    tt.querySelectorAll(".tlblock").forEach(el=>{el.addEventListener("pointerdown",tlTextDown);
+      el.addEventListener("dblclick",()=>{const t=state.texts.find(x=>x.id===+el.dataset.tid);
+        const v=prompt("Sửa chữ:",t.text);if(v!=null){pushHist();t.text=v;renderTimeline();drawFrame(state.playhead);}});});}
+  const ta=$("tlAudio");
+  if(ta)ta.innerHTML=total>0?`<div class="tlblock aud" style="left:0;width:${Math.max(30,total*pps-3)}px"><div class="t">${state.musicUrl?"🎵 Nhạc nền đã gắn":"🎵 Chưa gắn nhạc (bước 1)"} · giọng đọc / tiếng gốc</div></div>`:"";
   $("tlPlay").style.left=(state.playhead*pps)+"px";
   $("tlTime").textContent=fmtT(state.playhead)+" / "+fmtT(total);
   const si=state.scenes.findIndex(x=>x.id===state.selScene);
@@ -482,6 +512,64 @@ $("tlRuler").addEventListener("pointerdown",e=>{
   const up=()=>{removeEventListener("pointermove",mv);removeEventListener("pointerup",up);};
   addEventListener("pointermove",mv);addEventListener("pointerup",up);
 });
+
+
+/* ---------- CapCut editor tools ---------- */
+function snapshot(){return JSON.stringify({scenes:state.scenes,texts:state.texts});}
+function pushHist(){state.hist.push(snapshot());if(state.hist.length>60)state.hist.shift();state.future=[];}
+function restore(j){const d=JSON.parse(j);state.scenes=d.scenes;state.texts=d.texts||[];renderScenes();seekTo(state.playhead);}
+$("undoBtn").onclick=()=>{if(!state.hist.length)return;state.future.push(snapshot());restore(state.hist.pop());};
+$("redoBtn").onclick=()=>{if(!state.future.length)return;state.hist.push(snapshot());restore(state.future.pop());};
+function selSceneObj(){return state.scenes.find(x=>x.id===state.selScene)||state.scenes[0];}
+$("splitBtn").onclick=()=>{
+  let acc=0;
+  for(let i=0;i<state.scenes.length;i++){const sc=state.scenes[i];
+    if(state.playhead>acc+0.3&&state.playhead<acc+sc.dur-0.3){
+      pushHist();const cut=+(state.playhead-acc).toFixed(1);
+      const right={...sc,id:uid++,dur:+(sc.dur-cut).toFixed(1)};sc.dur=cut;
+      state.scenes.splice(i+1,0,right);state.selScene=right.id;
+      renderScenes();seekTo(state.playhead);status("Đã tách cảnh tại "+state.playhead.toFixed(1)+"s.");return;}
+    acc+=sc.dur;}
+  status("Đưa vạch đỏ vào giữa một cảnh rồi bấm Tách cảnh.","warn");
+};
+$("dupBtn").onclick=()=>{const sc=selSceneObj();if(!sc)return;pushHist();
+  const c={...sc,id:uid++};state.scenes.splice(state.scenes.indexOf(sc)+1,0,c);state.selScene=c.id;renderScenes();};
+$("delBtn").onclick=()=>{const sc=selSceneObj();if(!sc)return;pushHist();
+  state.scenes=state.scenes.filter(x=>x.id!==sc.id);renderScenes();seekTo(0);};
+$("addTextBtn").onclick=()=>{pushHist();
+  const t={id:uid++,text:"Chữ mới",start:+state.playhead.toFixed(1),dur:3,x:0.5,y:0.72,size:44,color:"#ffffff"};
+  state.texts.push(t);state.selText=t.id;renderTimeline();drawFrame(state.playhead);
+  status("Đã thêm chữ tại vạch đỏ. Kéo chữ trên khung xem thử để đặt vị trí, bấm đúp khối chữ để sửa.");};
+function bindSceneProp(id,key,parse){$(id).onchange=e=>{const sc=selSceneObj();if(!sc)return;pushHist();sc[key]=parse(e.target.value);drawFrame(state.playhead);};}
+bindSceneProp("sceneSpeed","speed",v=>+v);bindSceneProp("sceneFilter","filter",v=>v);bindSceneProp("sceneTrans","trans",v=>v);
+function tlTextDown(e){
+  const el=e.currentTarget,t=state.texts.find(x=>x.id===+el.dataset.tid);if(!t)return;
+  state.selText=t.id;const edge=e.target.dataset?e.target.dataset.edge:null;
+  const sx=e.clientX,sStart=t.start,sDur=t.dur;pushHist();
+  const move=ev=>{const dx=(ev.clientX-sx)/state.pxPerSec;
+    if(edge==="r")t.dur=Math.max(0.5,Math.round((sDur+dx)*10)/10);
+    else if(edge==="l"){t.start=Math.max(0,Math.round((sStart+dx)*10)/10);t.dur=Math.max(0.5,Math.round((sDur-dx)*10)/10);}
+    else t.start=Math.max(0,Math.round((sStart+dx)*10)/10);
+    renderTimeline();drawFrame(state.playhead);};
+  const up=()=>{removeEventListener("pointermove",move);removeEventListener("pointerup",up);};
+  addEventListener("pointermove",move);addEventListener("pointerup",up);e.preventDefault();
+}
+/* drag text directly on preview */
+let dragText=null;
+$("stage").addEventListener("pointerdown",e=>{
+  const r=canvas.getBoundingClientRect();
+  const px=(e.clientX-r.left)/r.width,py=(e.clientY-r.top)/r.height;
+  const t=state.texts.filter(t=>state.playhead>=t.start&&state.playhead<t.start+t.dur)
+    .sort((a,b)=>Math.hypot(a.x-px,a.y-py)-Math.hypot(b.x-px,b.y-py))[0];
+  if(t&&Math.hypot(t.x-px,t.y-py)<0.25){dragText=t;state.selText=t.id;pushHist();}
+});
+addEventListener("pointermove",e=>{
+  if(!dragText)return;const r=canvas.getBoundingClientRect();
+  dragText.x=Math.max(0.05,Math.min(0.95,(e.clientX-r.left)/r.width));
+  dragText.y=Math.max(0.05,Math.min(0.95,(e.clientY-r.top)/r.height));
+  drawFrame(state.playhead);
+});
+addEventListener("pointerup",()=>dragText=null);
 
 /* ---------- canvas preview & export ---------- */
 const canvas=$("stage"),ctx=canvas.getContext("2d"),vid=$("hiddenVid");
@@ -536,7 +624,14 @@ function drawFrame(elapsed){
   const clip=scene?state.clips.find(c=>c.id===scene.clipId):null;
   if(state.playing&&idx!==state.sceneIdx){state.sceneIdx=idx;onSceneStart(scene,clip);}
   ctx.fillStyle="#000";ctx.fillRect(0,0,cw,ch);
+  const FILTERS={warm:"sepia(.45) saturate(1.3)",cool:"hue-rotate(18deg) saturate(1.1)",vivid:"saturate(1.7) contrast(1.1)",bw:"grayscale(1)",bright:"brightness(1.25)"};
+  ctx.save();
+  if(scene&&FILTERS[scene.filter])ctx.filter=FILTERS[scene.filter];
+  if(scene&&scene.trans==="zoom"&&prog<0.25){const z=1+(0.25-prog)*0.8;ctx.translate(cw/2,ch/2);ctx.scale(z,z);ctx.translate(-cw/2,-ch/2);}
   drawSceneBg(clip,prog,elapsed*1000);
+  ctx.restore();
+  if(scene&&scene.trans==="fade"&&idx>0&&prog*scene.dur<0.45){
+    ctx.fillStyle=`rgba(0,0,0,${1-(prog*scene.dur)/0.45})`;ctx.fillRect(0,0,cw,ch);}
   const grad=ctx.createLinearGradient(0,ch*0.55,0,ch);
   grad.addColorStop(0,"rgba(0,0,0,0)");grad.addColorStop(1,"rgba(0,0,0,.72)");
   ctx.fillStyle=grad;ctx.fillRect(0,ch*0.55,cw,ch*0.45);
@@ -588,8 +683,19 @@ function drawFrame(elapsed){
     if($("phone").value){ctx.fillStyle="#00d4a6";ctx.font=`800 ${cw*0.07}px system-ui`;ctx.fillText($("phone").value,cw/2,ch*0.60);}
   }
   $("prog").value=Math.min(100,elapsed/total*100);
+  drawTexts(elapsed);
 }
 function roundRect(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function drawTexts(elapsed){
+  const cw=canvas.width,ch=canvas.height;
+  state.texts.filter(t=>elapsed>=t.start&&elapsed<t.start+t.dur).forEach(t=>{
+    const size=t.size*(cw/540);
+    ctx.font=`800 ${size}px system-ui`;ctx.textAlign="center";
+    ctx.lineWidth=size/6;ctx.strokeStyle="rgba(0,0,0,.85)";
+    ctx.strokeText(t.text,t.x*cw,t.y*ch);
+    ctx.fillStyle=t.color;ctx.fillText(t.text,t.x*cw,t.y*ch);
+  });
+}
 function drawIdle(){
   if(state.playing)return;
   if(!state.scenes.length){
